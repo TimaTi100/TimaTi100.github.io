@@ -153,7 +153,7 @@ function save(){try{localStorage.setItem('zal-set',JSON.stringify(ST));localStor
 function segUI(){for(const b of document.querySelectorAll('[data-k]'))b.classList.toggle('on',ST[b.dataset.k]===b.dataset.v)}
 for(const b of document.querySelectorAll('[data-k]'))b.onclick=()=>{ST[b.dataset.k]=b.dataset.v;save();segUI()};segUI();
 function nm(t){const o=ST.stance==='orth',L=o?'Левый':'Правый',R=o?'Правый':'Левый';return{jab:'Джеб',cross:'Кросс',hookL:L+' хук',hookR:R+' хук',upL:L+' апперкот',upR:R+' апперкот'}[t]||'?'}
-const ISS={guard:['Вторая рука ушла от лица','Держи защиту!'],back:['Рука не вернулась к лицу','Возвращай руку!'],reach:['Рука не дошла до конца','Доводи руку!'],elbow:['Локоть ниже плеча','Локоть выше!'],slow:['Слишком медленно','Резче!'],extra:['Лишний удар','Бей только то, что я называю!']};
+const ISS={guard:['Вторая рука ушла от лица','Держи защиту!'],back:['Рука не вернулась к лицу','Возвращай руку!'],reach:['Рука не дошла до конца','Доводи руку!'],elbow:['Локоть ниже плеча','Локоть выше!'],slow:['Слишком медленно','Резче!'],extra:['Лишний удар','Бей только то, что я называю!'],defw:['Не та защита','Слушай команду!']};
 const LESSONS=[
  {name:'Стойка и защита',kind:'hold',need:3,intro:['Начнём со стойки. Ноги на ширине плеч, одна нога чуть впереди.','Кулаки у подбородка, локти прижаты к корпусу. Подними защиту и держи.']},
  {name:'Джеб',seq:[['jab']],need:5,intro:['Джеб. Прямой удар передней рукой.','Рука идёт прямо от подбородка, до конца, и сразу назад. Вторая рука всё время у лица.']},
@@ -477,12 +477,15 @@ function lessonStep(dt){
   if(LS.ph==='fb'){if(LS.t>1.4){if(LS.clean>=L.need)passLesson();else nextCall()}}
 }
 function resolveSlip(){
-  const ok=LS.atk==='jab'?Math.abs(IN.dv)>.5:IN.duck>.42;
-  const g=IN.src==='demo'||(IN.H[0].near&&IN.H[1].near);
+  const demo=IN.src==='demo',H=demo?Math.abs(IN.dv)*.8:Math.abs(IN.off),V=IN.duck;
+  const sl=H>.45,dk=V>.42,mv=sl&&dk?(V>H*1.2?'duck':'slip'):sl?'slip':dk?'duck':null;
+  const need=LS.atk==='jab'?'slip':'duck';
+  const g=demo||(IN.H[0].near&&IN.H[1].near);
   LS.tries++;LS.ph='fb';LS.t=0;
-  if(ok&&g){LS.clean++;fb(LS.atk==='jab'?'Ушёл с линии. Чисто!':'Нырнул. Чисто!','Хорошо!',true)}
-  else if(ok){LS.iss.guard=(LS.iss.guard||0)+1;fb('Ушёл, но руки упали','Руки у лица!',false)}
-  else{G.flash=1;snd('hit');fb(LS.atk==='jab'?'Пропустил. Уходи головой в сторону':'Пропустил. Приседай ниже',LS.atk==='jab'?'Уходи головой!':'Ниже!',false)}
+  if(mv===need&&g){LS.clean++;fb(need==='slip'?'Ушёл с линии. Чисто!':'Нырнул. Чисто!','Хорошо!',true)}
+  else if(mv===need){LS.iss.guard=(LS.iss.guard||0)+1;fb('Ушёл, но руки упали','Руки у лица!',false)}
+  else if(mv){LS.iss.defw=(LS.iss.defw||0)+1;G.flash=1;snd('hit');fb(mv==='slip'?'Это уклон, а нужен нырок. Приседай под удар':'Это нырок, а нужен уклон. Уходи головой в сторону',need==='slip'?'Уклон!':'Нырок!',false)}
+  else{G.flash=1;snd('hit');fb(need==='slip'?'Пропустил. Уходи головой в сторону':'Пропустил. Приседай ниже',need==='slip'?'Уходи головой!':'Ниже!',false)}
   progText();
 }
 function mittIndex(t){const lead=t==='jab'||t==='hookL'||t==='upL',sl=ST.stance==='orth'?-1:1,side=lead?sl:-sl;return side<0?0:1}
