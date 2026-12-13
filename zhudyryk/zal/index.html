@@ -92,6 +92,7 @@ html,body{height:100%;overflow:hidden;background:#2a1712;color:var(--ink);font-f
   <div class="sp"></div>
   <button class="big" id="bFree" style="margin-top:12px">Бой с тенью: проверка распознавания</button>
   <button class="link" id="bAll">Открыть все уроки (для теста)</button>
+  <p style="color:#f3e3d3;opacity:.7;font-size:13px;text-align:center">Версия 4 · нырок проверяется по бёдрам</p>
 </div>
 
 <style>
@@ -278,6 +279,7 @@ function detect(now){
   IN.swR=sw/IN.sw0;IN.shDrop=(sy-IN.shY0)*vh/IN.sw0;
   IN.hipDrop=IN.hipVis&&IN.hipY0!=null?(IN.hipY-IN.hipY0)*vh/IN.sw0:null;
   IN.torsoR=IN.hipVis&&IN.torso0?IN.torsoPx/IN.torso0:null;
+  IN.nz=wl&&wl[0]?wl[0].z:null;IN.nzD=IN.nz!=null&&IN.nz0!=null?IN.nz-IN.nz0:null;
   IN.off=S*(lm[0].x-IN.baseX)*vw/sc;
   IN.duck=(lm[0].y-IN.noseY0)*vh/IN.sw0;
   const bp=IN.bp,bdt=bp?(now-bp.t)/1000:0;
@@ -394,15 +396,16 @@ function settle(i,ok){const h=IN.H[i],R=h.res;h.lastSettle=performance.now();if(
 
 /* ---------- калибровка ---------- */
 const CT=[['Отойди на 1–1,5 метра','В кадре нужны голова, плечи, локти и кисти'],['Подними кулаки к подбородку','Локти прижаты к корпусу. Держи так'],['Наклонись влево','Так я пойму, где лево'],['Готово','Идём в зал']];
-function beginCalib(){MODE='calib';show('calib');cw.className='wbig'+(IN.pose?' ok':'');C={k:0,t:0,n:0,ax:0,ay:0,as:0,sy:0,hy:0,tp:0,hn:0,gl:0,gn:0,hold:0};IN.flip=false;calibUI()}
+function beginCalib(){MODE='calib';show('calib');cw.className='wbig'+(IN.pose?' ok':'');C={k:0,t:0,n:0,ax:0,ay:0,as:0,sy:0,hy:0,tp:0,hn:0,nz:0,nn:0,gl:0,gn:0,hold:0};IN.flip=false;calibUI()}
 function calibUI(){$('c1').textContent=CT[C.k][0];$('c2').textContent=CT[C.k][1];$('hint').classList.add('hide');document.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i<=Math.min(C.k,2)))}
 function cnext(){C.k++;C.t=0;C.hold=0;calibUI();if(C.k===3)snd('bell')}
 function hint(t){$('hint').textContent=t;$('hint').classList.remove('hide')}
 function calibStep(dt){
   C.t+=dt;const A=IN.H[0],B=IN.H[1];
   if(C.k===0){
-    if(IN.pose&&A.vis&&B.vis){C.ax+=IN.noseX;C.ay+=IN.noseY;C.as+=IN.swPx;C.sy+=IN.shY;C.n++;if(IN.hipVis){C.hy+=IN.hipY;C.tp+=IN.torsoPx;C.hn++}}
-    if(C.n>=45){IN.baseX=C.ax/C.n;IN.noseY0=C.ay/C.n;IN.sw0=C.as/C.n;IN.shY0=C.sy/C.n;if(C.hn>=30){IN.hipY0=C.hy/C.hn;IN.torso0=C.tp/C.hn}else{IN.hipY0=null;IN.torso0=null}cnext()}
+    if(IN.pose&&A.vis&&B.vis){C.ax+=IN.noseX;C.ay+=IN.noseY;C.as+=IN.swPx;C.sy+=IN.shY;C.n++;if(IN.hipVis){C.hy+=IN.hipY;C.tp+=IN.torsoPx;C.hn++}if(IN.nz!=null){C.nz+=IN.nz;C.nn++}}
+    if(C.n>=45&&C.hn<30&&C.t<8){if(C.t>2.5)hint('Отойди чуть дальше, чтобы бёдра были в кадре. Это нужно для нырков')}
+    else if(C.n>=45){IN.nz0=C.nn?C.nz/C.nn:null;IN.baseX=C.ax/C.n;IN.noseY0=C.ay/C.n;IN.sw0=C.as/C.n;IN.shY0=C.sy/C.n;if(C.hn>=30){IN.hipY0=C.hy/C.hn;IN.torso0=C.tp/C.hn}else{IN.hipY0=null;IN.torso0=null}cnext()}
     else if(C.t>6)hint(IN.pose?'Не вижу обе руки и локти. Отойди чуть дальше':'Не вижу тебя целиком. Нужен свет, телефон на уровне груди');
   }else if(C.k===1){
     if(A.vis&&B.vis&&A.near&&B.near&&A.lift<-.15&&B.lift<-.15){C.hold+=dt;C.gl+=(A.lift+B.lift)/2;C.gn++;if(C.hold>.7){IN.GL=clamp(C.gl/C.gn,-1.1,-.25);cnext()}}
@@ -491,12 +494,19 @@ function lessonStep(dt){
     else if(LS.clean>=L.need)passLesson();else nextCall()}}
 }
 function duckForm(){
-  if(IN.swR<.94)return['Ты отклонился назад. Нырок делается ногами: сгибай колени','Колени!'];
-  if(IN.swR>1.08)return['Ты наклонился вперёд. Спина прямая, приседай ногами','Спина прямая!'];
-  if(IN.shDrop<.7*IN.duck)return['Опустилась только голова. Приседай всем телом, сгибая колени','Колени!'];
-  if(IN.hipDrop!=null&&IN.hipDrop<.5*IN.shDrop)return['Бёдра остались на месте. Сгибай колени, а не спину','Колени!'];
+  if(!IN.hipVis||IN.hipY0==null)return['Не вижу бёдра, не могу проверить нырок. Отойди дальше, чтобы бёдра были в кадре','Отойди дальше!'];
+  if((IN.nzD!=null&&IN.nzD>.1)||IN.swR<.94)return['Ты отклонился назад. Нырок делается ногами: сгибай колени','Колени!'];
+  if((IN.nzD!=null&&IN.nzD<-.15)||IN.swR>1.08)return['Ты наклонился вперёд. Спина прямая, приседай ногами','Спина прямая!'];
+  if(IN.hipDrop<.25||IN.hipDrop<.5*IN.shDrop)return['Ноги прямые. Нырок делается ногами: сгибай колени, бёдра вниз','Колени!'];
+  if(IN.shDrop<.7*IN.duck)return['Опустилась только голова. Приседай всем телом','Колени!'];
   if(IN.torsoR!=null&&IN.torsoR<.85)return['Корпус согнулся. Спина прямая, приседай ногами','Спина прямая!'];
   return null;
+}
+function adaptBase(dt){
+  if(IN.src!=='cam'||!IN.pose||Math.abs(IN.off)>.2||Math.abs(IN.duck)>.15)return;
+  const f=Math.min(1,dt*.8);IN.noseY0+=(IN.noseY-IN.noseY0)*f;IN.shY0+=(IN.shY-IN.shY0)*f;
+  if(IN.hipVis){if(IN.hipY0==null){IN.hipY0=IN.hipY;IN.torso0=IN.torsoPx}else{IN.hipY0+=(IN.hipY-IN.hipY0)*f;IN.torso0+=(IN.torsoPx-IN.torso0)*f}}
+  if(IN.nz!=null){IN.nz0=IN.nz0==null?IN.nz:IN.nz0+(IN.nz-IN.nz0)*f}
 }
 function resolveSlip(){
   const demo=IN.src==='demo',H=demo?Math.abs(IN.dv)*.8:Math.abs(IN.off),V=IN.duck;
@@ -745,7 +755,7 @@ function loop(now){
   if(IN.src==='cam'){IN.lost=IN.pose?0:IN.lost+dt;let t=IN.pose?IN.off/.7:0;t=Math.abs(t)<.15?0:clamp(t,-1,1);IN.dv+=(t-IN.dv)*Math.min(1,dt*12)}
   else{if(IN.tdT>0){IN.tdT-=dt;if(IN.tdT<=0){IN.td=0;IN.duck=0}}IN.dv+=(IN.td-IN.dv)*Math.min(1,dt*14)}
   if(MODE==='calib')calibStep(dt);
-  else if(MODE==='lesson'&&LS)lessonStep(dt);
+  else if(MODE==='lesson'&&LS){if(['bintro','bgap','fb','gap','intro'].includes(LS.ph))adaptBase(dt);lessonStep(dt)}
   else if(MODE==='free'){diag();const lost=IN.src==='cam'&&IN.lost>.6;$('lost').classList.toggle('hide',!lost)}
   else if(MODE==='result'&&IN.src==='cam'&&LS&&LS.n+1<LESSONS.length){G.hold=IN.guardBoth?G.hold+dt:0;$('rbi').style.width=Math.min(100,G.hold/2*100)+'%';if(G.hold>=2){G.hold=0;startLesson(LS.n+1)}}
   draw(now/1000,dt);
