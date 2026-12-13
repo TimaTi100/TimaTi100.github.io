@@ -92,7 +92,7 @@ html,body{height:100%;overflow:hidden;background:#2a1712;color:var(--ink);font-f
   <div class="sp"></div>
   <button class="big" id="bFree" style="margin-top:12px">Бой с тенью: проверка распознавания</button>
   <button class="link" id="bAll">Открыть все уроки (для теста)</button>
-  <p style="color:#f3e3d3;opacity:.7;font-size:13px;text-align:center">Версия 4 · нырок проверяется по бёдрам</p>
+  <p style="color:#f3e3d3;opacity:.7;font-size:13px;text-align:center">Версия 5 · исправлен уклон</p>
 </div>
 
 <style>
@@ -503,22 +503,22 @@ function duckForm(){
   return null;
 }
 function adaptBase(dt){
-  if(IN.src!=='cam'||!IN.pose||Math.abs(IN.off)>.2||Math.abs(IN.duck)>.15)return;
-  const f=Math.min(1,dt*.8);IN.noseY0+=(IN.noseY-IN.noseY0)*f;IN.shY0+=(IN.shY-IN.shY0)*f;
+  if(IN.src!=='cam'||!IN.pose||Math.abs(IN.off)>.35||Math.abs(IN.duck)>.2)return;
+  const f=Math.min(1,dt*.8);IN.baseX+=(IN.noseX-IN.baseX)*f;IN.noseY0+=(IN.noseY-IN.noseY0)*f;IN.shY0+=(IN.shY-IN.shY0)*f;
   if(IN.hipVis){if(IN.hipY0==null){IN.hipY0=IN.hipY;IN.torso0=IN.torsoPx}else{IN.hipY0+=(IN.hipY-IN.hipY0)*f;IN.torso0+=(IN.torsoPx-IN.torso0)*f}}
   if(IN.nz!=null){IN.nz0=IN.nz0==null?IN.nz:IN.nz0+(IN.nz-IN.nz0)*f}
 }
 function resolveSlip(){
   const demo=IN.src==='demo',H=demo?Math.abs(IN.dv)*.8:Math.abs(IN.off),V=IN.duck;
-  const sl=H>.45,dk=V>.42,mv=sl&&dk?(V>H*1.2?'duck':'slip'):sl?'slip':dk?'duck':null;
+  const hd=IN.hipDrop,sl=H>.4&&(H>=V*.8||(hd!=null&&hd<.3)),dk=V>.42,mv=sl?'slip':dk?'duck':null;
   const need=LS.atk==='jab'?'slip':'duck';
   const g=demo||(IN.H[0].near&&IN.H[1].near);
   LS.tries++;LS.ph='fb';LS.t=0;
-  const form=demo||mv!==need?null:need==='duck'?duckForm():IN.swR<.94?['Ты отклонился назад. Уходи в сторону, а не назад','В сторону!']:null;
+  const form=demo||mv!==need?null:need==='duck'?duckForm():(IN.nzD!=null&&IN.nzD>.15)?['Ты отклонился назад. Уходи в сторону, а не назад','В сторону!']:null;
   if(mv===need&&form){LS.iss.tech=(LS.iss.tech||0)+1;fb(form[0],form[1],false)}
   else if(mv===need&&g){LS.clean++;LS.bc=(LS.bc||0)+1;fb(need==='slip'?'Ушёл с линии. Чисто!':'Нырнул. Чисто!','Хорошо!',true)}
   else if(mv===need){LS.iss.guard=(LS.iss.guard||0)+1;fb('Ушёл, но руки упали','Руки у лица!',false)}
-  else if(mv==='duck'&&need==='slip'&&!demo&&IN.swR<.94){LS.iss.tech=(LS.iss.tech||0)+1;G.flash=1;snd('hit');fb('Ты отклонился назад. Уходи в сторону, а не назад','В сторону!',false)}
+  else if(mv==='duck'&&need==='slip'&&!demo&&((IN.nzD!=null&&IN.nzD>.1)||IN.swR<.94)&&(IN.hipDrop==null||IN.hipDrop<.25)){LS.iss.tech=(LS.iss.tech||0)+1;G.flash=1;snd('hit');fb('Ты отклонился назад. Уходи в сторону, а не назад','В сторону!',false)}
   else if(mv){LS.iss.defw=(LS.iss.defw||0)+1;G.flash=1;snd('hit');fb(mv==='slip'?'Это уклон, а нужен нырок. Приседай под удар':'Это нырок, а нужен уклон. Уходи головой в сторону',need==='slip'?'Уклон!':'Нырок!',false)}
   else{G.flash=1;snd('hit');fb(need==='slip'?'Пропустил. Уходи головой в сторону':'Пропустил. Приседай ниже',need==='slip'?'Уходи головой!':'Ниже!',false)}
   progText();
@@ -755,7 +755,7 @@ function loop(now){
   if(IN.src==='cam'){IN.lost=IN.pose?0:IN.lost+dt;let t=IN.pose?IN.off/.7:0;t=Math.abs(t)<.15?0:clamp(t,-1,1);IN.dv+=(t-IN.dv)*Math.min(1,dt*12)}
   else{if(IN.tdT>0){IN.tdT-=dt;if(IN.tdT<=0){IN.td=0;IN.duck=0}}IN.dv+=(IN.td-IN.dv)*Math.min(1,dt*14)}
   if(MODE==='calib')calibStep(dt);
-  else if(MODE==='lesson'&&LS){if(['bintro','bgap','fb','gap','intro'].includes(LS.ph))adaptBase(dt);lessonStep(dt)}
+  else if(MODE==='lesson'&&LS){if(['bintro','bgap','gap','intro'].includes(LS.ph)||(LS.ph==='fb'&&LS.t>.8))adaptBase(dt);lessonStep(dt)}
   else if(MODE==='free'){diag();const lost=IN.src==='cam'&&IN.lost>.6;$('lost').classList.toggle('hide',!lost)}
   else if(MODE==='result'&&IN.src==='cam'&&LS&&LS.n+1<LESSONS.length){G.hold=IN.guardBoth?G.hold+dt:0;$('rbi').style.width=Math.min(100,G.hold/2*100)+'%';if(G.hold>=2){G.hold=0;startLesson(LS.n+1)}}
   draw(now/1000,dt);
