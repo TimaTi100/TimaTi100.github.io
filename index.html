@@ -1,23 +1,143 @@
 <!doctype html>
-<html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Yurt Games Studio</title>
-<meta name="description" content="Yurt Games Studio — «Ата мен Апа» (Ata &amp; Apa), a Kazakh family mini-game collection.">
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Yurt Games Studio — Ата мен Апа</title>
+<meta name="description" content="Yurt Games Studio — мобильные игры из Казахстана. «Ата мен Апа»: 18 мини-игр в ауле у Ата и Апы. Қазақша · Русский · English.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://timati100.github.io/">
+<meta property="og:title" content="Ата мен Апа — Yurt Games Studio">
+<meta property="og:description" content="Играй и запоминай казахские слова: 18 мини-игр в ауле у Ата и Апы. Бесплатно в Google Play.">
+<meta property="og:image" content="https://timati100.github.io/studio/ata_og.jpg">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fff8ec">
+<link rel="icon" href="studio/badge.webp">
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 40px 16px; text-align: center; color: #3f2418; background: #fff8ec; }
-  main { max-width: 520px; margin: 0 auto; }
-  img { border-radius: 20px; }
-  h1 { margin: 16px 0 4px; font-size: 26px; }
-  h2 { margin: 28px 0 4px; font-size: 20px; }
-  p { margin: 6px 0; line-height: 1.45; }
-  a { color: #8a2a37; }
-  .muted { color: #7a5a48; font-size: 14px; }
+  @font-face{font-family:N;font-weight:800;font-display:swap;src:url(studio/fonts/nunito-cyrillic-ext-800-normal.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+  @font-face{font-family:N;font-weight:800;font-display:swap;src:url(studio/fonts/nunito-cyrillic-800-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+  @font-face{font-family:N;font-weight:800;font-display:swap;src:url(studio/fonts/nunito-latin-800-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+  @font-face{font-family:N;font-weight:900;font-display:swap;src:url(studio/fonts/nunito-cyrillic-ext-900-normal.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+  @font-face{font-family:N;font-weight:900;font-display:swap;src:url(studio/fonts/nunito-cyrillic-900-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+  @font-face{font-family:N;font-weight:900;font-display:swap;src:url(studio/fonts/nunito-latin-900-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+  :root{--bg:#fff8ec;--ink:#3f2418;--muted:#86644f;--red:#8a2a37;--gold:#dba64e;--green:#1f6b3a;--card:#fffdf8;--line:#f0dfc4}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:N,system-ui,sans-serif;font-weight:800;-webkit-text-size-adjust:100%}
+  main{max-width:520px;margin:0 auto;padding:18px 16px 40px}
+  .top{display:flex;align-items:center;gap:12px}
+  .top img{width:64px;height:64px;flex:none}
+  .top h1{margin:0;font-size:22px;font-weight:900;line-height:1.1}
+  .top p{margin:3px 0 0;color:var(--muted);font-size:14px;line-height:1.25}
+  .langs{display:flex;gap:6px;margin:14px 0 16px}
+  .langs button{font:inherit;font-size:13px;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+  .langs button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff8ec}
+  .card{background:var(--card);border-radius:24px;overflow:hidden;box-shadow:0 2px 0 var(--line),0 10px 30px rgba(63,36,24,.10)}
+  .hero{display:block;width:100%;height:auto;aspect-ratio:1024/500;object-fit:cover;background:#e9d6b4}
+  .body{padding:16px 16px 18px}
+  .title{display:flex;align-items:center;gap:12px}
+  .title img{width:60px;height:60px;border-radius:14px;flex:none;box-shadow:0 2px 6px rgba(63,36,24,.18)}
+  .title h2{margin:0;font-size:26px;font-weight:900;line-height:1.05}
+  .title span{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+  .desc{margin:12px 0 10px;font-size:17px;line-height:1.35}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;padding:0;list-style:none}
+  .chips li{font-size:13px;background:#f7ead3;border-radius:999px;padding:5px 10px;color:#5b3a28}
+  .play{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:62px;padding:12px 18px;border-radius:18px;background:var(--green);color:#fff;text-decoration:none;font-size:20px;font-weight:900;box-shadow:0 4px 0 #134526;-webkit-tap-highlight-color:transparent}
+  .play:active{transform:translateY(3px);box-shadow:0 1px 0 #134526}
+  .play svg{width:26px;height:26px;flex:none}
+  .hint{margin:12px 2px 0;font-size:14px;line-height:1.35;color:var(--red);background:#fbe9e6;border-radius:12px;padding:10px 12px}
+  .shots{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:16px 16px 4px;margin:0 -16px;scrollbar-width:none}
+  .shots::-webkit-scrollbar{display:none}
+  .shots img{flex:none;width:150px;height:267px;border-radius:14px;scroll-snap-align:start;object-fit:cover;background:#e9d6b4;box-shadow:0 2px 6px rgba(63,36,24,.15)}
+  .soon{margin:16px 0 0;border:2px dashed #e2c9a3;border-radius:20px;padding:16px;text-align:center;color:var(--muted);font-size:16px}
+  footer{margin-top:22px;text-align:center;font-size:14px;line-height:1.7;color:var(--muted)}
+  footer a{color:var(--red)}
 </style>
 </head><body><main>
-<h1>Yurt Games Studio</h1>
-<p class="muted">Алматы, Қазақстан · Almaty, Kazakhstan</p>
-<h2>Ата мен Апа · Ata &amp; Apa</h2>
-<img src="https://timati100.github.io/ata-men-apa-site/icon.png" alt="Ата мен Апа" width="96" height="96">
-<p>Отбасына арналған қазақ мини-ойындары · Казахские мини-игры для всей семьи · Kazakh mini-games for the whole family</p>
-<p><a href="https://timati100.github.io/ata-men-apa-site/privacy/">Құпиялылық саясаты · Политика конфиденциальности · Privacy Policy</a></p>
-<p class="muted"><a href="mailto:yurtgamesstudio@gmail.com">yurtgamesstudio@gmail.com</a></p>
-</main></body></html>
+
+<header class="top">
+  <img src="studio/badge.webp" alt="" width="64" height="64">
+  <div>
+    <h1>Yurt Games Studio</h1>
+    <p data-t="tag">Мобильные игры из Казахстана</p>
+  </div>
+</header>
+
+<div class="langs" role="group" aria-label="Language">
+  <button type="button" data-l="kk">Қазақша</button>
+  <button type="button" data-l="ru">Русский</button>
+  <button type="button" data-l="en">English</button>
+</div>
+
+<article class="card">
+  <img class="hero" src="studio/ata_banner.jpg" alt="Ата мен Апа" width="1024" height="500">
+  <div class="body">
+    <div class="title">
+      <img src="studio/ata_icon.webp" alt="" width="60" height="60">
+      <div><h2>Ата мен Апа</h2><span>Ata &amp; Apa</span></div>
+    </div>
+    <p class="desc" data-t="desc">Играй и запоминай казахские слова: 18 мини-игр в ауле у Ата и Апы</p>
+    <ul class="chips">
+      <li data-t="free">Бесплатно</li>
+      <li>Қазақша · Русский · English</li>
+      <li>Android</li>
+    </ul>
+    <a class="play" id="play" href="https://play.google.com/store/apps/details?id=com.yurtgames.atamenapa">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.2v17.6c0 .8.9 1.3 1.6.9l14.6-8.8c.7-.4.7-1.4 0-1.8L6.6 2.3C5.9 1.9 5 2.4 5 3.2z" fill="#ffd77a"/></svg>
+      <span data-t="btn">Скачать в Google Play</span>
+    </a>
+    <p class="hint" id="hint" hidden data-t="hint">Не открывается? Нажмите ⋮ вверху справа → «Открыть в Chrome»</p>
+    <div class="shots" id="shots"></div>
+  </div>
+</article>
+
+<p class="soon" data-t="soon">Скоро — новые игры</p>
+
+<footer>
+  <div data-t="city">Алматы, Казахстан</div>
+  <div><a href="mailto:yurtgamesstudio@gmail.com">yurtgamesstudio@gmail.com</a></div>
+  <div><a href="https://timati100.github.io/ata-men-apa-site/privacy/" data-t="privacy">Политика конфиденциальности</a></div>
+</footer>
+</main>
+<script>
+(function(){
+  var T={
+    kk:{tag:'Қазақстаннан мобильді ойындар',desc:'Қонаққа шай құй, бауырсақ пісір, киіз үй тік — Ата мен Апаның ауылындағы жаз',free:'Тегін',btn:'Google Play-ден жүктеу',hint:'Ашылмай ма? Жоғарғы оң жақтағы ⋮ → «Chrome-да ашу»',soon:'Жақында — жаңа ойындар',city:'Алматы, Қазақстан',privacy:'Құпиялылық саясаты'},
+    ru:{tag:'Мобильные игры из Казахстана',desc:'Играй и запоминай казахские слова: 18 мини-игр в ауле у Ата и Апы',free:'Бесплатно',btn:'Скачать в Google Play',hint:'Не открывается? Нажмите ⋮ вверху справа → «Открыть в Chrome»',soon:'Скоро — новые игры',city:'Алматы, Казахстан',privacy:'Политика конфиденциальности'},
+    en:{tag:'Mobile games from Kazakhstan',desc:'Learn Kazakh words as you play: 18 mini-games in a village with Ata and Apa',free:'Free',btn:'Get it on Google Play',hint:'Doesn’t open? Tap ⋮ at the top right → “Open in Chrome”',soon:'More games coming soon',city:'Almaty, Kazakhstan',privacy:'Privacy Policy'}
+  };
+  var SHOTS=['02_tea','03_map','04_kazan','05_altair','06_qayyq','07_decor','08_kui'];
+  function pick(){
+    var q=(location.search.match(/[?&]lang=(kk|ru|en)/)||[])[1]; if(q) return q;
+    var ls=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']).map(function(s){return String(s).toLowerCase()});
+    for(var i=0;i<ls.length;i++){ if(ls[i].indexOf('kk')===0) return 'kk'; if(ls[i].indexOf('ru')===0) return 'ru'; }
+    return 'en';
+  }
+  function set(l){
+    document.documentElement.lang=l;
+    document.querySelectorAll('[data-t]').forEach(function(el){ el.textContent=T[l][el.getAttribute('data-t')]; });
+    document.querySelectorAll('.langs button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-l')===l?'true':'false'); });
+    var s=document.getElementById('shots'); s.innerHTML='';
+    SHOTS.forEach(function(n,i){ var im=new Image(); im.width=150; im.height=267; im.alt=''; if(i>1) im.loading='lazy'; im.src='studio/shots/'+l+'_'+n+'.jpg'; s.appendChild(im); });
+  }
+  document.querySelectorAll('.langs button').forEach(function(b){ b.addEventListener('click',function(){ set(b.getAttribute('data-l')); }); });
+  set(pick());
+
+  // Instagram и другие встроенные браузеры иногда не открывают ссылку Google Play.
+  // На Android пробуем по очереди: intent → market:// → обычная страница; не вышло — подсказка.
+  var PKG='com.yurtgames.atamenapa', WEB='https://play.google.com/store/apps/details?id='+PKG;
+  var btn=document.getElementById('play'), hint=document.getElementById('hint');
+  btn.addEventListener('click',function(e){
+    if(!/Android/i.test(navigator.userAgent)) return;
+    e.preventDefault();
+    var left=false; function gone(){ left=true; }
+    document.addEventListener('visibilitychange',function(){ if(document.hidden) gone(); });
+    window.addEventListener('pagehide',gone); window.addEventListener('blur',gone);
+    location.href='intent://details?id='+PKG+'#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url='+encodeURIComponent(WEB)+';end';
+    setTimeout(function(){ if(!left) location.href='market://details?id='+PKG; },1000);
+    setTimeout(function(){ if(!left) location.href=WEB; },2000);
+    setTimeout(function(){ if(!left) hint.hidden=false; },3200);
+  });
+})();
+</script>
+</body></html>
