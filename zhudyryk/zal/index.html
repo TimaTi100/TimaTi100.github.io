@@ -92,7 +92,7 @@ html,body{height:100%;overflow:hidden;background:#2a1712;color:var(--ink);font-f
   <div class="sp"></div>
   <button class="big" id="bFree" style="margin-top:12px">Бой с тенью: проверка распознавания</button>
   <button class="link" id="bAll">Открыть все уроки (для теста)</button>
-  <p style="color:#f3e3d3;opacity:.7;font-size:13px;text-align:center">Версия 5 · исправлен уклон</p>
+  <p style="color:#f3e3d3;opacity:.7;font-size:13px;text-align:center">Версия 6 · нырок по приседу</p>
 </div>
 
 <style>
@@ -463,7 +463,7 @@ function progText(){const L=LS.L;if(L.kind==='learn')return learnProg();if(L.blo
 function nextCall(){
   const L=LS.L;LS.got=[];LS.t=0;LS.extra=false;LS.lastClean=false;progText();
   if(L.kind==='slip'||(L.slips&&LS.ci>1&&Math.random()<.3)){
-    const ba=L.blocks?L.blocks[LS.bi].atk:'mix';LS.ph='wind';LS.atk=ba==='mix'?(Math.random()<.5?'jab':'hook'):ba;LS.sd=pick([-1,1]);
+    const ba=L.blocks?L.blocks[LS.bi].atk:'mix';LS.pk=null;LS.pkT=0;LS.pkGn=0;LS.pkG=0;LS.ph='wind';LS.atk=ba==='mix'?(Math.random()<.5?'jab':'hook'):ba;LS.sd=pick([-1,1]);
     $('cmd').textContent=LS.atk==='jab'?'Уклон!':'Нырок!';say(LS.atk==='jab'?'Уклон!':'Нырок!');fbSet('',0);return;
   }
   LS.exp=L.seq[LS.ci%L.seq.length];LS.ci++;LS.ph='wait';LS.lim=2.8+LS.exp.length*.9;
@@ -487,21 +487,32 @@ function lessonStep(dt){
   }
   if(LS.ph==='wait'){if(LS.t>LS.lim){LS.tries++;fb(LS.got.length?'Не закончил серию':'Не увидел удара','Бей!',false);LS.ph='fb';LS.t=0}return}
   if(LS.ph==='verdict'){if(LS.t>1.1)verdict();return}
-  if(LS.ph==='wind'){if(LS.t>=.9){LS.ph='swing';LS.t=0;snd('swoosh')}return}
-  if(LS.ph==='swing'){if(LS.t>=.3)resolveSlip();return}
+  if(LS.ph==='wind'){if(LS.t>.4)trackDef(dt);if(LS.t>=.9){LS.ph='swing';LS.t=0;snd('swoosh')}return}
+  if(LS.ph==='swing'){trackDef(dt);if(LS.t>=.3)resolveSlip();return}
   if(LS.ph==='fb'){if(LS.t>1.4){
     if(L.blocks){const B=L.blocks[LS.bi];if(LS.bc>=B.need){if(LS.bi+1<L.blocks.length){LS.bi++;blockStart()}else passLesson()}else nextCall()}
     else if(LS.clean>=L.need)passLesson();else nextCall()}}
 }
-function duckForm(){
-  if(!IN.hipVis||IN.hipY0==null)return['Не вижу бёдра, не могу проверить нырок. Отойди дальше, чтобы бёдра были в кадре','Отойди дальше!'];
-  if((IN.nzD!=null&&IN.nzD>.1)||IN.swR<.94)return['Ты отклонился назад. Нырок делается ногами: сгибай колени','Колени!'];
-  if((IN.nzD!=null&&IN.nzD<-.15)||IN.swR>1.08)return['Ты наклонился вперёд. Спина прямая, приседай ногами','Спина прямая!'];
-  if(IN.hipDrop<.25||IN.hipDrop<.5*IN.shDrop)return['Ноги прямые. Нырок делается ногами: сгибай колени, бёдра вниз','Колени!'];
-  if(IN.shDrop<.7*IN.duck)return['Опустилась только голова. Приседай всем телом','Колени!'];
-  if(IN.torsoR!=null&&IN.torsoR<.85)return['Корпус согнулся. Спина прямая, приседай ногами','Спина прямая!'];
-  return null;
+function snap(){
+  if(IN.src==='demo')return{H:Math.abs(IN.dv)*.8,V:IN.duck,sh:IN.duck,hip:IN.duck,hipGone:false,swR:1,nzD:0,torsoR:1};
+  return{H:Math.abs(IN.off),V:IN.duck,sh:IN.shDrop,hip:IN.hipVis?IN.hipDrop:null,hipGone:!IN.hipVis&&IN.hipY0!=null,swR:IN.swR,nzD:IN.nzD,torsoR:IN.torsoR};
 }
+function peaks(){
+  const q=snap(),P=LS.pk||(LS.pk={h:null,v:null});
+  if(!P.h||q.H>P.h.H)P.h=q;
+  const dv=Math.max(q.V,q.sh,q.hip||0);if(!P.v||dv>Math.max(P.v.V,P.v.sh,P.v.hip||0))P.v=q;
+}
+function duckForm(q){
+  const hipsDown=q.hip!=null?q.hip>=.2:q.hipGone&&q.sh>=.3;
+  const noHips=IN.hipY0==null&&q.hip==null;
+  if(hipsDown&&q.sh>=.2)return null;
+  if(noHips&&q.sh>=.35&&q.swR>=.94&&!(q.nzD!=null&&q.nzD>.1))return null;
+  if((q.nzD!=null&&q.nzD>.1)||q.swR<.94)return['Ты отклонился назад. Нырок делается ногами: сгибай колени','Колени!'];
+  if((q.nzD!=null&&q.nzD<-.15)||q.swR>1.08||(q.torsoR!=null&&q.torsoR<.85))return['Ты наклонился вперёд. Спина прямая, приседай ногами','Спина прямая!'];
+  if(q.sh<.5*q.V)return['Опустилась только голова. Приседай всем телом','Колени!'];
+  return['Ноги почти прямые. Сгибай колени, опускайся ниже','Ниже!'];
+}
+function trackDef(dt){peaks();const g=IN.src==='demo'||(IN.H[0].near&&IN.H[1].near);LS.pkT=(LS.pkT||0)+dt;LS.pkGn=(LS.pkGn||0)+(g?dt:0);LS.pkG=LS.pkGn/LS.pkT}
 function adaptBase(dt){
   if(IN.src!=='cam'||!IN.pose||Math.abs(IN.off)>.35||Math.abs(IN.duck)>.2)return;
   const f=Math.min(1,dt*.8);IN.baseX+=(IN.noseX-IN.baseX)*f;IN.noseY0+=(IN.noseY-IN.noseY0)*f;IN.shY0+=(IN.shY-IN.shY0)*f;
@@ -509,19 +520,24 @@ function adaptBase(dt){
   if(IN.nz!=null){IN.nz0=IN.nz0==null?IN.nz:IN.nz0+(IN.nz-IN.nz0)*f}
 }
 function resolveSlip(){
-  const demo=IN.src==='demo',H=demo?Math.abs(IN.dv)*.8:Math.abs(IN.off),V=IN.duck;
-  const hd=IN.hipDrop,sl=H>.4&&(H>=V*.8||(hd!=null&&hd<.3)),dk=V>.42,mv=sl?'slip':dk?'duck':null;
+  peaks();
+  const demo=IN.src==='demo',P=LS.pk,qh=P.h,qv=P.v;
+  const sl=qh.H>.4&&(qh.H>=qh.V*.8||(qh.hip!=null&&qh.hip<.3));
+  const dk=qv.V>.35||qv.sh>.3||(qv.hip!=null&&qv.hip>.25);
+  let mv=null;
+  if(sl&&dk){const squat=qv.hip!=null?qv.hip>.25&&qv.V>qh.H*.9:qv.V>qh.H*1.2;mv=squat?'duck':'slip'}
+  else mv=sl?'slip':dk?'duck':null;
   const need=LS.atk==='jab'?'slip':'duck';
-  const g=demo||(IN.H[0].near&&IN.H[1].near);
+  const g=demo||(IN.H[0].near&&IN.H[1].near)||(LS.pkG||0)>.6;
   LS.tries++;LS.ph='fb';LS.t=0;
-  const form=demo||mv!==need?null:need==='duck'?duckForm():(IN.nzD!=null&&IN.nzD>.15)?['Ты отклонился назад. Уходи в сторону, а не назад','В сторону!']:null;
+  const form=demo||mv!==need?null:need==='duck'?duckForm(qv):(qh.nzD!=null&&qh.nzD>.15)?['Ты отклонился назад. Уходи в сторону, а не назад','В сторону!']:null;
   if(mv===need&&form){LS.iss.tech=(LS.iss.tech||0)+1;fb(form[0],form[1],false)}
   else if(mv===need&&g){LS.clean++;LS.bc=(LS.bc||0)+1;fb(need==='slip'?'Ушёл с линии. Чисто!':'Нырнул. Чисто!','Хорошо!',true)}
   else if(mv===need){LS.iss.guard=(LS.iss.guard||0)+1;fb('Ушёл, но руки упали','Руки у лица!',false)}
-  else if(mv==='duck'&&need==='slip'&&!demo&&((IN.nzD!=null&&IN.nzD>.1)||IN.swR<.94)&&(IN.hipDrop==null||IN.hipDrop<.25)){LS.iss.tech=(LS.iss.tech||0)+1;G.flash=1;snd('hit');fb('Ты отклонился назад. Уходи в сторону, а не назад','В сторону!',false)}
+  else if(mv==='duck'&&need==='slip'&&!demo&&((qv.nzD!=null&&qv.nzD>.1)||qv.swR<.94)&&!(qv.hip!=null&&qv.hip>=.2)){LS.iss.tech=(LS.iss.tech||0)+1;G.flash=1;snd('hit');fb('Ты отклонился назад. Уходи в сторону, а не назад','В сторону!',false)}
   else if(mv){LS.iss.defw=(LS.iss.defw||0)+1;G.flash=1;snd('hit');fb(mv==='slip'?'Это уклон, а нужен нырок. Приседай под удар':'Это нырок, а нужен уклон. Уходи головой в сторону',need==='slip'?'Уклон!':'Нырок!',false)}
   else{G.flash=1;snd('hit');fb(need==='slip'?'Пропустил. Уходи головой в сторону':'Пропустил. Приседай ниже',need==='slip'?'Уходи головой!':'Ниже!',false)}
-  progText();
+  LS.pk=null;progText();
 }
 function mittIndex(t){const lead=t==='jab'||t==='hookL'||t==='upL',sl=ST.stance==='orth'?-1:1,side=lead?sl:-sl;return side<0?0:1}
 function onPunch(R){
