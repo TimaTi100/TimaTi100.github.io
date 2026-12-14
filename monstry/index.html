@@ -14,10 +14,10 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#140c30;color:#fff;font-family:Rubik,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 #g{position:fixed;inset:0;width:100%;height:100%;display:block}
-#cw{position:fixed;z-index:12;border:3px solid rgba(255,255,255,.4);border-radius:14px;overflow:hidden;background:#000;aspect-ratio:3/4;transition:all .3s}
-#cw.small{top:calc(env(safe-area-inset-top) + 10px);right:10px;width:84px}
-#cw.big{top:calc(env(safe-area-inset-top) + 18px);left:50%;transform:translateX(-50%);width:min(70vw,300px);border-width:4px}
-#cw.ok{border-color:var(--ok)}
+#cw{--ar:.75;position:fixed;z-index:12;border:3px solid rgba(255,255,255,.4);border-radius:14px;overflow:hidden;background:#000;aspect-ratio:var(--ar);height:auto;transition:all .3s}
+#cw.camS{top:calc(env(safe-area-inset-top) + 10px);right:10px;width:calc(min(26vw,120px) * min(1,var(--ar)))}
+#cw.camB{top:calc(env(safe-area-inset-top) + 14px);left:50%;transform:translateX(-50%);width:min(92vw,520px,calc(44vh * var(--ar)));border-width:4px}
+#cw.camOk{border-color:var(--ok)}
 #cw.off{display:none}
 #cw video,#cw canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
 #cw video{object-fit:cover}
@@ -91,7 +91,7 @@ ul.how li b{position:absolute;left:2px;top:2px;font-size:27px;line-height:1}
   <button class="big" id="bAgain">Ещё раз</button>
 </div>
 
-<div id="ver">прототип v2</div>
+<div id="ver">прототип v2.1</div>
 <div id="sat" style="position:fixed;top:0;left:0;width:1px;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none"></div>
 
 <script>
@@ -179,7 +179,8 @@ async function startCam(){
 }
 function startDemo(){audioOn();keepAwake();say(' ');stopCam();IN.src='touch';newGame()}
 function stopCam(){if(stream){for(const t of stream.getTracks())t.stop();stream=null;vid.srcObject=null}cw.className='off'}
-vid.addEventListener('loadedmetadata',()=>{if(vid.videoWidth)cw.style.aspectRatio=vid.videoWidth+'/'+vid.videoHeight});
+function fitCam(){if(vid.videoWidth&&vid.videoHeight){cw.style.setProperty('--ar',(vid.videoWidth/vid.videoHeight).toFixed(4));pv.width=240;pv.height=Math.round(240*vid.videoHeight/vid.videoWidth)}}
+vid.addEventListener('loadedmetadata',fitCam);vid.addEventListener('resize',fitCam);
 $('bGo').onclick=startCam;$('bRetry').onclick=startCam;$('bDemo').onclick=startDemo;$('bDemo2').onclick=startDemo;
 $('bAgain').onclick=()=>{audioOn();newGame()};
 
@@ -188,12 +189,12 @@ const CAL={cx:.5,cy:.5,open:1,pinch:.15,press:.33,release:.52};
 const C={step:0,t:0,vals:[],minP:9,n:0};
 function setThr(){const d=Math.max(.15,CAL.open-CAL.pinch);CAL.press=CAL.pinch+d*.32;CAL.release=CAL.pinch+d*.55}
 function startCalib(){
-  MODE='calib';show('calib');cw.className='big';C.step=0;C.t=0;C.vals=[];C.minP=9;C.n=0;
+  MODE='calib';show('calib');cw.className='camB';C.step=0;C.t=0;C.vals=[];C.minP=9;C.n=0;
   $('calT').textContent='Покажи ладонь камере';$('calS').textContent='Раскрытая ладонь, пальцы врозь и вверх, примерно на уровне груди. Подержи секунду.';
   say('Покажи ладонь камере');
 }
 $('bSkip').onclick=()=>{setThr();finishCalib()};
-function finishCalib(){cw.className=IN.src==='cam'?'small':'off';newGame()}
+function finishCalib(){cw.className=IN.src==='cam'?'camS':'off';newGame()}
 function calibTick(now,dt){
   const h=HS.find(s=>s.vis);
   $('mS').style.left=clamp((1-CAL.press/Math.max(CAL.open,.3))*100,0,100)+'%';
@@ -268,7 +269,7 @@ function handsIn(r,now){
     else if(h.down&&d.ratio>CAL.release)h.down=false;
   }
   IN.any=det.length>0;if(IN.any)IN.lastHand=now;
-  cw.classList.toggle('ok',IN.any);
+  cw.classList.toggle('camOk',IN.any);
 }
 function aimAgo(h,now,ms){for(let i=h.ah.length-1;i>=0;i--)if(now-h.ah[i].t>=ms)return h.ah[i];return h.ah[0]||{x:h.ax,y:h.ay}}
 function drawPv(){
