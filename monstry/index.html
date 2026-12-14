@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Монстры напали на Алматы! Прототип</title>
+<meta name="theme-color" content="#140c30">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#140c30;--gold:#ffcf33;--ok:#5dff8a}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#140c30;color:#fff;font-family:Rubik,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#g{position:fixed;inset:0;width:100%;height:100%;display:block}
+#cw{position:fixed;z-index:6;top:calc(env(safe-area-inset-top) + 10px);right:10px;width:92px;border:3px solid rgba(255,255,255,.4);border-radius:14px;overflow:hidden;background:#000;aspect-ratio:3/4}
+#cw.ok{border-color:var(--ok)}
+#cw.off{display:none}
+#cw video,#cw canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
+#cw video{object-fit:cover}
+.scr{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(env(safe-area-inset-top) + 20px) 18px calc(env(safe-area-inset-bottom) + 18px);background:linear-gradient(180deg,rgba(20,12,48,.35) 0%,rgba(20,12,48,.93) 48%)}
+.hide{display:none!important}
+h1{font:900 32px/1.08 Rubik,system-ui,sans-serif;margin-bottom:6px;text-shadow:0 3px 0 #000}
+.kz{font:700 17px Rubik,system-ui,sans-serif;color:var(--gold);margin-bottom:12px}
+.txt{font-size:16px;line-height:1.4;margin-bottom:12px;color:#ebe6ff}
+.small{font-size:14px;opacity:.85}
+ul.how{list-style:none;margin:4px 0 14px}
+ul.how li{font-size:16px;line-height:1.3;padding:7px 0 7px 46px;position:relative}
+ul.how li b{position:absolute;left:2px;top:3px;font-size:27px;line-height:1}
+.big{display:block;width:100%;height:68px;border:0;border-radius:20px;background:var(--gold);color:#1b1200;font:800 24px Rubik,system-ui,sans-serif;box-shadow:0 5px 0 #a87d00;margin-top:6px;cursor:pointer}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #a87d00}
+.sec{display:block;width:100%;height:54px;border:2px solid rgba(255,255,255,.55);border-radius:18px;background:transparent;color:#fff;font:600 18px Rubik,system-ui,sans-serif;margin-top:12px;cursor:pointer}
+.bar{height:12px;border-radius:6px;background:rgba(255,255,255,.2);overflow:hidden;margin:12px 0}
+.bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#ver{position:fixed;left:8px;bottom:calc(env(safe-area-inset-bottom) + 2px);font-size:11px;opacity:.45;z-index:20;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="g"></canvas>
+<div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
+
+<div id="start" class="scr">
+  <h1>Монстры напали на Алматы!</h1>
+  <p class="kz">Құбыжықтар шабуылы</p>
+  <ul class="how">
+    <li><b>👉</b>Сложи пальцы пистолетом. Прицел ходит за рукой.</li>
+    <li><b>👇</b>Прижми большой палец к указательному — выстрел.</li>
+    <li><b>✊</b>Главного монстра бей кулаками. Сильнее всего — по светящейся точке.</li>
+    <li><b>🙌</b>Слышишь «Закройся!» — подними обе руки к лицу.</li>
+  </ul>
+  <p class="txt small">Поставь телефон вертикально примерно на уровне груди и отойди на метр, чтобы руки были видны в камере.</p>
+  <button class="big" id="bGo">Поехали</button>
+  <button class="sec" id="bDemo">Играть без камеры (тапами)</button>
+</div>
+
+<div id="load" class="scr hide">
+  <h1 id="lt">Включаю камеру…</h1>
+  <div class="bar"><i id="lbar"></i></div>
+  <p class="txt" id="lp"></p>
+</div>
+
+<div id="err" class="scr hide">
+  <h1>Не получилось</h1>
+  <p class="txt" id="et"></p>
+  <button class="big" id="bRetry">Попробовать снова</button>
+  <button class="sec" id="bDemo2">Играть без камеры</button>
+</div>
+
+<div id="end" class="scr hide">
+  <h1 id="endT"></h1>
+  <p class="txt" id="endS"></p>
+  <button class="big" id="bAgain">Ещё раз</button>
+</div>
+
+<div id="ver">прототип v1</div>
+<div id="sat" style="position:fixed;top:0;left:0;width:1px;padding-top:env(safe-area-inset-top);visibility:hidden;pointer-events:none"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('g'),cx=cv.getContext('2d'),vid=$('cam'),cw=$('cw'),pv=$('pv'),pc=pv.getContext('2d');
+let W=0,H=0,U=1,BG=null;
+let SAT=0;
+function resize(){const d=Math.min(2,devicePixelRatio||1);SAT=parseFloat(getComputedStyle(document.getElementById('sat')).paddingTop)||0;W=innerWidth;H=innerHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);cx.setTransform(d,0,0,d,0,0);U=Math.min(W,H*.62)/400;BG=null}
+addEventListener('resize',resize);resize();
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)],lerp=(a,b,t)=>a+(b-a)*t;
+const MP=window.MP_BASE||'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
+const MODEL=window.MODEL_URL||'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const INK='#170f2b';
+
+/* ---------- голос и звук ---------- */
+let ruVoice=null;
+function voices(){try{const v=speechSynthesis.getVoices();ruVoice=v.find(x=>/^ru/i.test(x.lang))||null}catch(e){}}
+if('speechSynthesis'in window){voices();speechSynthesis.onvoiceschanged=voices}
+function say(t){if(!t||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';if(ruVoice)u.voice=ruVoice;u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
+let AC=null,NB=null;
+function audioOn(){try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate*.5|0,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}AC.resume()}catch(e){}}
+function tone(f0,f1,g0,len,type,dl){const n=AC.currentTime+(dl||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f0,n);o.frequency.exponentialRampToValueAtTime(f1,n+len);g.gain.setValueAtTime(g0,n);g.gain.exponentialRampToValueAtTime(.001,n+len);o.connect(g).connect(AC.destination);o.start(n);o.stop(n+len+.02)}
+function noise(ft,fq,g0,len){const n=AC.currentTime,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;f.type=ft;f.frequency.value=fq;g.gain.setValueAtTime(g0,n);g.gain.exponentialRampToValueAtTime(.001,n+len);s.connect(f).connect(g).connect(AC.destination);s.start(n);s.stop(n+len+.02)}
+function sfx(t){
+  if(!AC)return;
+  try{switch(t){
+    case 'pew':tone(1500,260,.16,.13,'square');break;
+    case 'hit':noise('lowpass',1000,.5,.1);tone(180,70,.35,.1);break;
+    case 'pop':noise('bandpass',1700,.55,.2);tone(520,80,.35,.22,'triangle');break;
+    case 'hurt':tone(260,70,.3,.4,'sawtooth');noise('lowpass',380,.8,.35);break;
+    case 'block':tone(950,930,.22,.16,'triangle');noise('highpass',3200,.35,.12);break;
+    case 'punch':noise('lowpass',650,.9,.16);tone(130,45,.6,.16);break;
+    case 'crit':noise('lowpass',900,1,.22);tone(210,50,.7,.22);tone(1300,1800,.14,.14,'triangle');break;
+    case 'warn':tone(380,950,.22,.55,'sawtooth');break;
+    case 'boss':tone(80,55,.5,1.3,'sawtooth');tone(122,82,.3,1.3,'square');break;
+    case 'win':[523,659,784,1046].forEach((f,i)=>tone(f,f*1.01,.2,.32,'triangle',i*.14));break;
+    case 'lose':[392,330,262].forEach((f,i)=>tone(f,f*.98,.2,.4,'triangle',i*.2));break;
+  }}catch(e){}
+}
+let wake=null;
+async function keepAwake(){try{if(navigator.wakeLock&&!wake)wake=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&wake){wake=null;keepAwake()}});
+
+/* ---------- экраны ---------- */
+const screens=['start','load','err','end'];
+function show(id){for(const s of screens)$(s).classList.toggle('hide',s!==id)}
+
+/* ---------- камера и модель ---------- */
+let lmk=null,lmkP=null,stream=null,lastVT=-1,lastDet=0;
+const IN={src:'none',hands:0,block:false,blockT:-1e9,touchBlock:-1e9,lm:[]};
+async function fetchP(url,onp){
+  const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);
+  const total=+r.headers.get('content-length')||0;
+  if(!r.body){const b=new Uint8Array(await r.arrayBuffer());onp(1,b.length);return b}
+  const rd=r.body.getReader(),ch=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;onp(total?got/total:0,got)}
+  const out=new Uint8Array(got);let o=0;for(const c of ch){out.set(c,o);o+=c.length}return out;
+}
+function progL(f,g){$('lbar').style.width=(f?f*100:Math.min(95,g/80000))+'%';$('lp').textContent='Загружаю распознавание рук: '+(f?Math.round(f*100)+'%':(g/1048576).toFixed(1)+' МБ')}
+async function loadModel(){
+  if(window.__fakeHands)return window.__fakeHands;
+  const [mod,buf]=await Promise.all([import(MP+'/vision_bundle.mjs'),fetchP(MODEL,progL)]);
+  $('lp').textContent='Запускаю распознавание рук…';
+  const fs=await mod.FilesetResolver.forVisionTasks(MP+'/wasm');
+  const opt=d=>({baseOptions:{modelAssetBuffer:buf.slice(),delegate:d},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
+  try{return await mod.HandLandmarker.createFromOptions(fs,opt('GPU'))}
+  catch(e){return await mod.HandLandmarker.createFromOptions(fs,opt('CPU'))}
+}
+function fail(m){stopCam();$('et').textContent=m;show('err')}
+async function startCam(){
+  audioOn();keepAwake();say(' ');
+  show('load');$('lt').textContent='Включаю камеру…';$('lp').textContent='';
+  if(!window.isSecureContext)return fail('Камера работает только на сайте с https. Открой игру по ссылке, которая начинается с https://');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return fail('Этот браузер не даёт доступ к камере. Открой игру в Chrome или Safari.');
+  if(!lmkP){lmkP=loadModel();lmkP.catch(()=>{})}
+  try{
+    if(!stream){stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});vid.srcObject=stream}
+    await vid.play();
+  }catch(e){
+    return fail(e.name==='NotAllowedError'&&window.self!==window.top?'В этом окне камера заблокирована. Открой игру по ссылке в Chrome или Safari.':e.name==='NotAllowedError'?'Доступ к камере запрещён. Разреши камеру для этого сайта в настройках браузера и нажми «Попробовать снова».':e.name==='NotFoundError'?'Не нашёл фронтальную камеру.':'Камера не включилась: '+(e.message||e.name));
+  }
+  $('lt').textContent='Камера включена';
+  try{lmk=await lmkP}catch(e){lmkP=null;return fail('Не загрузилось распознавание рук. Проверь интернет и попробуй снова. ('+(e.message||e)+')')}
+  IN.src='cam';cw.className='';newGame();
+}
+function startDemo(){audioOn();keepAwake();say(' ');stopCam();IN.src='touch';newGame()}
+function stopCam(){if(stream){for(const t of stream.getTracks())t.stop();stream=null;vid.srcObject=null}cw.className='off'}
+vid.addEventListener('loadedmetadata',()=>{if(vid.videoWidth)cw.style.aspectRatio=vid.videoWidth+'/'+vid.videoHeight});
+$('bGo').onclick=startCam;$('bRetry').onclick=startCam;$('bDemo').onclick=startDemo;$('bDemo2').onclick=startDemo;
+$('bAgain').onclick=()=>{audioOn();newGame()};
+
+/* ---------- руки ---------- */
+// x — по горизонтали камеры, уже зеркально (как в зеркале), y — сверху вниз, всё в долях кадра
+const GX=1.9,GY=1.7;
+const toScreen=(nx,ny)=>({x:clamp(W/2+(nx-.5)*W*GX,8,W-8),y:clamp(H*.48+(ny-.45)*H*GY,8,H-8)});
+const mkS=()=>({vis:false,seen:0,cx:.5,cy:.5,sz:.2,ax:W/2,ay:H/2,trig:false,ah:[],hist:[],lastShot:0,lastPunch:0,tr:1});
+const HS=[mkS(),mkS()];
+const CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const d3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z||0)-(b.z||0));
+function detect(now){
+  if(IN.src!=='cam'||!lmk||vid.readyState<2)return;
+  if(now-lastDet<28||vid.currentTime===lastVT)return;
+  lastDet=now;lastVT=vid.currentTime;
+  let r;try{r=lmk.detectForVideo(vid,now)}catch(e){return}
+  handsIn(r,now);
+}
+function handsIn(r,now){
+  const L=(r&&r.landmarks)||[],WL=(r&&r.worldLandmarks)||[];
+  IN.lm=L;drawPv();
+  const ar=(vid.videoWidth||640)/(vid.videoHeight||480);
+  const det=[];
+  for(let k=0;k<Math.min(2,L.length);k++){
+    const lm=L[k],wl=WL[k];
+    const P=i=>({x:1-lm[i].x,y:lm[i].y});
+    let x0=1,x1=0,y0=1,y1=0;for(const p of lm){const x=1-p.x;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)}
+    const sz=Math.max((x1-x0)*ar,y1-y0);   // размер руки в кадре
+    const a=P(5),b=P(8);
+    // курок: большой палец к указательному. По 3D-точкам, чтобы не зависело от поворота руки
+    let tr;
+    if(wl&&wl.length>20){const pal=d3(wl[0],wl[9])||1e-3;tr=Math.min(d3(wl[4],wl[5]),d3(wl[4],wl[6]))/pal}
+    else{const t=P(4),i6=P(6);tr=Math.min(Math.hypot((t.x-a.x)*ar,t.y-a.y),Math.hypot((t.x-i6.x)*ar,t.y-i6.y))/sz*1.4}
+    det.push({cx:(x0+x1)/2,cy:(y0+y1)/2,sz,aim:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},tr});
+  }
+  // привязка к двум слотам: ближайший к прошлому положению
+  const used=[false,false],asg=[null,null];
+  if(det.length===2){
+    const c=(s,d)=>Math.hypot(HS[s].cx-d.cx,HS[s].cy-d.cy)+(HS[s].vis?0:.5);
+    if(c(0,det[0])+c(1,det[1])<=c(0,det[1])+c(1,det[0])){asg[0]=det[0];asg[1]=det[1]}else{asg[0]=det[1];asg[1]=det[0]}
+  }else if(det.length===1){
+    const d=det[0];let best=-1,bd=1e9;
+    for(let s=0;s<2;s++){const q=HS[s].vis?Math.hypot(HS[s].cx-d.cx,HS[s].cy-d.cy):(now-HS[s].seen<600?Math.hypot(HS[s].cx-d.cx,HS[s].cy-d.cy)+.3:5+s);if(q<bd){bd=q;best=s}}
+    asg[best]=d;
+  }
+  for(let s=0;s<2;s++){
+    const h=HS[s],d=asg[s];
+    if(!d){
+      // рука пропала сразу после резкого приближения — это тоже удар (кулак влетел в камеру)
+      if(h.vis&&G.mode==='boss'&&now-h.lastPunch>300&&h.hist.length>2){const g=h.hist[h.hist.length-1].sz/Math.min(...h.hist.map(q=>q.sz));if(g>1.15&&h.sz>.3){h.lastPunch=now;onPunch(s,toScreen(h.cx,h.cy).x)}}
+      h.vis=false;h.trig=false;h.hist=[];continue;
+    }
+    h.vis=true;h.seen=now;h.cx=d.cx;h.cy=d.cy;h.sz=d.sz;h.tr=d.tr;
+    const sp=toScreen(d.aim.x,d.aim.y);
+    if(!h.ah.length){h.ax=sp.x;h.ay=sp.y}
+    h.ax+=(sp.x-h.ax)*.5;h.ay+=(sp.y-h.ay)*.5;
+    h.ah.push({t:now,x:h.ax,y:h.ay});while(h.ah.length>1&&now-h.ah[0].t>250)h.ah.shift();
+    // выстрел: прижал большой палец
+    if(!h.trig&&d.tr<.36){h.trig=true;if(G.mode==='wave'){const o=aimAgo(h,now,100);shoot(s,o.x,o.y,now)}}
+    else if(h.trig&&d.tr>.48)h.trig=false;
+    if(h.trig&&G.mode==='wave'&&now-h.lastShot>330){const o=aimAgo(h,now,100);shoot(s,o.x,o.y,now)}
+    // удар: рука резко выросла (летит в камеру) или резко сместилась
+    h.hist.push({t:now,sz:d.sz,x:d.cx,y:d.cy});while(h.hist.length>1&&now-h.hist[0].t>260)h.hist.shift();
+    if(G.mode==='boss'&&now-h.lastPunch>300&&h.hist.length>2){
+      const mn=Math.min(...h.hist.map(q=>q.sz)),grow=d.sz/mn;
+      const p=h.hist[Math.max(0,h.hist.length-4)],dt=(now-p.t)/1000;
+      const sp2=dt>0?Math.hypot((d.cx-p.x)*ar,d.cy-p.y)/d.sz/dt:0;
+      if(grow>1.3||sp2>8){h.lastPunch=now;h.hist=[{t:now,sz:d.sz,x:d.cx,y:d.cy}];onPunch(s,toScreen(d.cx,d.cy).x)}
+    }
+  }
+  IN.hands=det.length;
+  // блок: обе руки подняты к лицу и рядом друг с другом
+  let blk=false;
+  if(HS[0].vis&&HS[1].vis){const a=HS[0],b=HS[1],m=(a.sz+b.sz)/2;blk=a.cy<.72&&b.cy<.72&&Math.abs((a.cx+b.cx)/2-.5)<.3&&Math.hypot((a.cx-b.cx)*ar,a.cy-b.cy)<m*2.6}
+  IN.block=blk;if(blk)IN.blockT=now;
+  cw.classList.toggle('ok',det.length>0);
+}
+function aimAgo(h,now,ms){for(let i=h.ah.length-1;i>=0;i--)if(now-h.ah[i].t>=ms)return h.ah[i];return h.ah[0]||{x:h.ax,y:h.ay}}
+function drawPv(){
+  const w=pv.width,h=pv.height;pc.clearRect(0,0,w,h);
+  pc.lineWidth=4;pc.strokeStyle='rgba(255,255,255,.9)';
+  for(const lm of IN.lm){
+    pc.beginPath();for(const [a,b] of CONN){pc.moveTo(lm[a].x*w,lm[a].y*h);pc.lineTo(lm[b].x*w,lm[b].y*h)}pc.stroke();
+    pc.fillStyle='#ffcf33';for(const i of[4,8]){pc.beginPath();pc.arc(lm[i].x*w,lm[i].y*h,7,0,7);pc.fill()}
+  }
+}
+
+/* ---------- тапы (без камеры и для проверки) ---------- */
+const PTR=new Set();
+cv.addEventListener('pointerdown',e=>{
+  PTR.add(e.pointerId);const now=performance.now();
+  if(PTR.size>=2){IN.touchBlock=now;return}
+  if(G.mode==='wave'){HS[0].ax=e.clientX;HS[0].ay=e.clientY;HS[0].tapT=now;shoot(0,e.clientX,e.clientY,now)}
+  else if(G.mode==='boss')onPunch(0,e.clientX);
+});
+const up=e=>PTR.delete(e.pointerId);
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+addEventListener('keydown',e=>{if(e.key==='b'||e.key==='B'||e.key==='и')IN.touchBlock=performance.now()});
+
+/* ---------- фон: Алматы вечером ---------- */
+function makeBG(){
+  const c=document.createElement('canvas'),d=Math.min(2,devicePixelRatio||1);c.width=Math.round(W*d);c.height=Math.round(H*d);
+  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);
+  let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const hz=H*.52;
+  let gr=g.createLinearGradient(0,0,0,hz);gr.addColorStop(0,'#160d3a');gr.addColorStop(.55,'#4b2470');gr.addColorStop(.85,'#c2506a');gr.addColorStop(1,'#f39a5f');
+  g.fillStyle=gr;g.fillRect(0,0,W,hz+2);
+  g.fillStyle='rgba(255,255,255,.8)';for(let i=0;i<60;i++){g.beginPath();g.arc(R()*W,R()*hz*.55,R()*1.4+.3,0,7);g.fill()}
+  // луна
+  g.fillStyle='#fff3c4';g.beginPath();g.arc(W*.6,hz*.42,20*U,0,7);g.fill();g.fillStyle='#3a1d5e';g.beginPath();g.arc(W*.6+8*U,hz*.42-5*U,18*U,0,7);g.fill();
+  // горы Алатау со снежными шапками
+  const peaks=[];let x=-20;while(x<W+40){peaks.push([x,hz-(.16+R()*.2)*H*.32]);x+=W*(.07+R()*.08)}
+  g.fillStyle='#3a2a6d';g.beginPath();g.moveTo(-20,hz);for(let i=0;i<peaks.length;i++){const [px,py]=peaks[i];g.lineTo(px,py);if(i<peaks.length-1){const nx=peaks[i+1][0];g.lineTo((px+nx)/2,hz-(.05+R()*.06)*H*.32)}}g.lineTo(W+40,hz);g.closePath();g.fill();
+  g.fillStyle='#e9e4ff';for(let i=0;i<peaks.length;i++){const [px,py]=peaks[i],w=W*.03;g.beginPath();g.moveTo(px,py);g.lineTo(px-w,py+w*.9);g.lineTo(px-w*.3,py+w*.6);g.lineTo(px+w*.2,py+w*.95);g.lineTo(px+w,py+w*.9);g.closePath();g.fill()}
+  // ближние холмы и Кок-Тобе
+  g.fillStyle='#271b4f';g.beginPath();g.moveTo(0,hz);g.quadraticCurveTo(W*.25,hz-H*.07,W*.5,hz-H*.02);g.quadraticCurveTo(W*.78,hz-H*.1,W,hz-H*.04);g.lineTo(W,hz);g.closePath();g.fill();
+  const tx=W*.8,tb=hz-H*.085,th=H*.16;
+  g.strokeStyle='#271b4f';g.lineWidth=5*U;g.beginPath();g.moveTo(tx-10*U,tb);g.lineTo(tx,tb-th);g.lineTo(tx+10*U,tb);g.stroke();
+  g.lineWidth=2*U;for(let i=1;i<6;i++){const y=tb-th*i/6,w=10*U*(1-i/6);g.beginPath();g.moveTo(tx-w,y);g.lineTo(tx+w,y);g.stroke()}
+  g.fillStyle='#ff4d6d';g.beginPath();g.arc(tx,tb-th,3*U,0,7);g.fill();
+  // город
+  let bx=0;while(bx<W){const bw=W*(.04+R()*.06),bh=H*(.03+R()*.09);g.fillStyle='#1b1238';g.fillRect(bx,hz-bh,bw+1,bh+2);
+    g.fillStyle='rgba(255,214,120,.85)';for(let wy=hz-bh+5*U;wy<hz-4;wy+=8*U)for(let wx=bx+4*U;wx<bx+bw-4;wx+=7*U)if(R()<.35)g.fillRect(wx,wy,2.5*U,3.5*U);
+    bx+=bw}
+  // площадь перед игроком
+  gr=g.createLinearGradient(0,hz,0,H);gr.addColorStop(0,'#241843');gr.addColorStop(1,'#0c0820');g.fillStyle=gr;g.fillRect(0,hz,W,H-hz);
+  g.strokeStyle='rgba(255,255,255,.07)';g.lineWidth=2;for(let i=-8;i<=8;i++){g.beginPath();g.moveTo(W/2+i*W*.03,hz);g.lineTo(W/2+i*W*.25,H);g.stroke()}
+  for(let i=1;i<7;i++){const y=hz+(H-hz)*Math.pow(i/7,1.8);g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+  return c;
+}
+
+/* ---------- игра ---------- */
+const TYPES={
+  blob:{hp:1,spd:.11,col:'#7fd94f',dk:'#3f9228',sz:1,pts:100},
+  bat:{hp:1,spd:.16,col:'#a07bff',dk:'#5b38bf',sz:.8,pts:150},
+  ogre:{hp:3,spd:.075,col:'#ff6f5e',dk:'#b8392c',sz:1.25,pts:300}
+};
+const WAVE=['blob','blob','bat','blob','ogre','bat','blob','bat','ogre','blob','bat','ogre'];
+const G={mode:'menu',t:0,hearts:5,score:0,mons:[],parts:[],texts:[],tr:[],shake:0,si:0,st:0,boss:null,msg:'',msgT:0,msgD:2,hurt:0,kills:0,endT:0};
+function newGame(){
+  for(const s of screens)$(s).classList.add('hide');
+  Object.assign(G,{mode:'intro',t:0,hearts:5,score:0,mons:[],parts:[],texts:[],tr:[],shake:0,si:0,st:1.2,boss:null,hurt:0,kills:0,endT:0});
+  message('Монстры напали на Алматы!',2.4);say('Монстры напали на Алматы! Стреляй!');
+}
+function message(t,d){G.msg=t;G.msgT=d;G.msgD=d}
+function spawn(){
+  const ty=WAVE[G.si++];
+  G.mons.push({ty,hp:TYPES[ty].hp,x:rnd(-.85,.85),z:1,t:0,ph:rnd(0,6),sw:rnd(.6,1.3),fl:0,lunge:0});
+}
+function mPos(m){
+  const T=TYPES[m.ty],n=1-m.z,base=Math.min(W,H*.62);
+  const s=(.13+.58*n*n)*base*T.sz;
+  const zig=m.ty==='bat'?Math.sin(m.t*2.4+m.ph)*.3:Math.sin(m.t*m.sw+m.ph)*.12;
+  const x=W/2+(m.x*(1-.35*n)+zig)*W*.4;
+  const y=H*.5+n*n*H*.08+Math.sin(m.t*2.2+m.ph)*7*U*(1+n)-s*.15;
+  return{x,y,s};
+}
+function burst(x,y,col,n,sp){for(let i=0;i<n;i++){const a=rnd(0,6.283),v=rnd(.3,1)*sp;G.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-sp*.3,l:rnd(.35,.7),m:.7,c:col,r:rnd(3,7)*U})}}
+function popText(x,y,t,col,size){G.texts.push({x,y,t,c:col||'#fff',s:size||26,l:.9,m:.9})}
+function shoot(slot,x,y,now){
+  const h=HS[slot];h.lastShot=now;sfx('pew');
+  const fromX=x<W/2?W*.18:W*.82;G.tr.push({x0:fromX,y0:H+10,x1:x,y1:y,l:.09});
+  // помощь в прицеливании: попадание с небольшим запасом, ближний монстр в приоритете
+  let best=null,bs=-1;
+  for(const m of G.mons){if(m.dead)continue;const p=mPos(m),r=p.s*.48+26*U,d=Math.hypot(p.x-x,p.y-y);if(d<r){const sc=(1-m.z)*2-d/r;if(sc>bs){bs=sc;best=m}}}
+  if(!best){burst(x,y,'#ffe08a',5,140*U);return}
+  const p=mPos(best);best.hp--;best.fl=.12;best.z=Math.min(1,best.z+.035);
+  burst(p.x,p.y,TYPES[best.ty].col,8,220*U);sfx('hit');
+  if(best.hp<=0){
+    best.dead=true;G.kills++;G.score+=TYPES[best.ty].pts;sfx('pop');
+    burst(p.x,p.y,TYPES[best.ty].col,26,420*U);burst(p.x,p.y,'#fff',10,300*U);popText(p.x,p.y-p.s*.3,'+'+TYPES[best.ty].pts,'#ffcf33',28);
+  }
+}
+function hurtPlayer(){G.hearts--;G.hurt=.5;G.shake=.45;sfx('hurt');if(navigator.vibrate)try{navigator.vibrate(120)}catch(e){}if(G.hearts<=0)lose()}
+function lose(){if(G.mode==='lose'||G.mode==='win')return;G.mode='lose';G.endT=1.8;message('Монстры победили…',2);say('Не сдавайся! Попробуй ещё раз.');sfx('lose')}
+
+/* ---------- босс Дәу ---------- */
+function startBoss(){
+  G.mode='bossIntro';G.t=0;
+  G.boss={hp:30,max:30,y:1.4,ph:'idle',pt:0,next:3.5,weak:pick(['L','C','R']),wt:0,fl:0,rx:0,side:-1,fist:0,dead:0};
+  message('Это Дәу! Бей кулаками!',2.6);say('Это Дэу! Бей его кулаками!');sfx('boss');
+}
+const ZX={L:.22,C:.5,R:.78};
+function onPunch(slot,sx){
+  if(G.mode!=='boss')return;const B=G.boss;if(!B||B.ph==='slam'||B.dead)return;
+  const zone=sx<W*.36?'L':sx>W*.64?'R':'C';
+  const crit=zone===B.weak||B.ph==='stun';const dmg=crit?3:1;
+  B.hp=Math.max(0,B.hp-dmg);B.fl=.12;B.rx=(zone==='L'?-1:zone==='R'?1:0)*18*U+(Math.random()-.5)*10*U;G.shake=Math.max(G.shake,crit?.25:.12);
+  const y=H*.36;burst(W*ZX[zone],y,crit?'#ffcf33':'#ffffff',crit?24:10,(crit?480:260)*U);
+  popText(W*ZX[zone],y-40*U,crit?'КРИТ! −3':'−1',crit?'#ffcf33':'#fff',crit?34:24);
+  sfx(crit?'crit':'punch');G.score+=crit?60:15;
+  if(crit&&B.ph!=='stun'){B.weak=pick(['L','C','R'].filter(z=>z!==B.weak));B.wt=0}
+  if(B.hp<=0)bossDown();
+}
+function bossDown(){const B=G.boss;B.dead=1;B.ph='dead';G.mode='bossDie';G.t=0;G.score+=1000;say('Победа!');sfx('win');message('Победа!',2.5)}
+function win(){G.mode='win';G.endT=.2}
+
+function update(dt,now){
+  G.t+=dt;if(G.msgT>0)G.msgT-=dt;G.shake=Math.max(0,G.shake-dt);G.hurt=Math.max(0,G.hurt-dt);
+  for(const p of G.parts){p.l-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=700*U*dt}G.parts=G.parts.filter(p=>p.l>0);
+  for(const t of G.texts){t.l-=dt;t.y-=50*U*dt}G.texts=G.texts.filter(t=>t.l>0);
+  for(const t of G.tr)t.l-=dt;G.tr=G.tr.filter(t=>t.l>0);
+  if(G.mode==='intro'&&G.t>2.4){G.mode='wave';G.t=0;message('Стреляй!',1.2)}
+  if(G.mode==='wave'){
+    G.st-=dt;const alive=G.mons.filter(m=>!m.dead).length;
+    if(G.si<WAVE.length&&G.st<=0&&alive<4){spawn();G.st=lerp(2.3,1.3,G.si/WAVE.length)}
+    for(const m of G.mons){if(m.dead)continue;m.t+=dt;m.fl=Math.max(0,m.fl-dt);
+      if(m.lunge>0){m.lunge-=dt;if(m.lunge<=0){m.dead=true;hurtPlayer()}continue}
+      m.z-=TYPES[m.ty].spd*dt*(1+G.si*.02);if(m.z<=0){m.z=0;m.lunge=.18}}
+    G.mons=G.mons.filter(m=>!m.dead||false);
+    if(G.si>=WAVE.length&&!G.mons.length&&G.mode==='wave')startBoss();
+  }
+  if(G.mode==='bossIntro'){const B=G.boss;B.y=Math.max(0,B.y-dt*.9);if(G.t>2.8){G.mode='boss';G.t=0;message('Бей по светящейся точке!',1.8)}}
+  if(G.mode==='boss'){
+    const B=G.boss;B.pt+=dt;B.fl=Math.max(0,B.fl-dt);B.rx*=Math.pow(.02,dt);B.wt+=dt;
+    if(B.wt>3.2&&B.ph!=='stun'){B.weak=pick(['L','C','R'].filter(z=>z!==B.weak));B.wt=0}
+    if(B.ph==='idle'&&B.pt>B.next){B.ph='tele';B.pt=0;B.side=Math.random()<.5?-1:1;message('Закройся!',1.3);say('Закройся!');sfx('warn')}
+    else if(B.ph==='tele'&&B.pt>1.35){B.ph='slam';B.pt=0}
+    else if(B.ph==='slam'&&B.pt>.3){
+      const ok=now-Math.max(IN.blockT,IN.touchBlock)<550;
+      if(ok){sfx('block');message('Блок!',1);popText(W/2,H*.55,'БЛОК!','#5dff8a',40);B.ph='stun';B.pt=0;say('Блок! Бей!')}
+      else{hurtPlayer();B.ph='idle';B.pt=0;B.next=rnd(4,5.5)}
+    }
+    else if(B.ph==='stun'&&B.pt>1.8){B.ph='idle';B.pt=0;B.next=rnd(3.8,5.2)}
+  }
+  if(G.mode==='bossDie'){const B=G.boss;B.y+=dt*.5;if(Math.random()<.5)burst(rnd(W*.2,W*.8),rnd(H*.2,H*.6),pick(['#5b7cff','#ffcf33','#fff']),6,300*U);if(G.t>2.4)win()}
+  if((G.mode==='win'||G.mode==='lose')&&G.endT>0){G.endT-=dt;if(G.endT<=0)showEnd()}
+}
+function showEnd(){
+  const w=G.mode==='win';
+  $('endT').textContent=w?'Ты спас Алматы!':'Монстры победили…';
+  $('endS').textContent=(w?'Все монстры повержены, Дәу разбит. ':'Жизни закончились. ')+'Очки: '+G.score+'.';
+  show('end');
+}
+
+/* ---------- рисование монстров ---------- */
+function outl(c,lw){c.lineWidth=lw;c.strokeStyle=INK;c.lineJoin='round';c.stroke()}
+function eye(c,x,y,r,scared,lw,col){
+  c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=col||'#fff';c.fill();outl(c,lw);
+  c.beginPath();c.arc(x,y+r*.18,r*(scared?.22:.46),0,7);c.fillStyle=INK;c.fill();
+  c.beginPath();c.arc(x-r*.22,y-r*.15,r*.16,0,7);c.fillStyle='#fff';c.fill();
+}
+function drawBlob(c,s,m){
+  const r=s/2,lw=Math.max(2,s*.035),fl=m.fl>0,T=TYPES.blob,q=1+Math.sin(m.t*6+m.ph)*.06;
+  c.save();c.scale(1/q,q);
+  for(const k of[-1,1]){c.beginPath();c.moveTo(k*r*.3,-r*.68);c.lineTo(k*r*.5,-r*1.15);c.lineTo(k*r*.62,-r*.55);c.closePath();c.fillStyle='#f4e7c6';c.fill();outl(c,lw)}
+  const sh=()=>{c.beginPath();c.ellipse(0,0,r,r*.9,0,0,7)};
+  sh();c.fillStyle=fl?'#fff':T.col;c.fill();
+  if(!fl){c.save();sh();c.clip();c.beginPath();c.ellipse(r*.2,r*.32,r,r*.9,0,0,7);c.fillStyle=T.dk;c.fill();c.beginPath();c.ellipse(-r*.06,-r*.1,r*.95,r*.82,0,0,7);c.fillStyle=T.col;c.fill();c.restore()}
+  sh();outl(c,lw);
+  // маленькие ручки
+  for(const k of[-1,1]){c.beginPath();c.ellipse(k*r*.98,r*.2,r*.16,r*.24,k*.5,0,7);c.fillStyle=fl?'#fff':T.dk;c.fill();outl(c,lw*.8)}
+  eye(c,0,-r*.2,r*.34,fl,lw);
+  c.beginPath();c.moveTo(-r*.45,r*.32);c.quadraticCurveTo(0,r*.82,r*.45,r*.32);c.closePath();c.fillStyle='#5a1530';c.fill();outl(c,lw*.8);
+  c.fillStyle='#fff';for(let i=-2;i<=1;i++){c.beginPath();const x=i*r*.2+r*.1;c.moveTo(x-r*.08,r*.34);c.lineTo(x,r*.5);c.lineTo(x+r*.08,r*.34);c.fill()}
+  c.restore();
+}
+function drawBat(c,s,m){
+  const r=s*.27,lw=Math.max(2,s*.035),fl=m.fl>0,T=TYPES.bat,f=Math.sin(m.t*15+m.ph);
+  for(const k of[-1,1]){c.save();c.scale(k,1);c.rotate(-.28*f);
+    c.beginPath();c.moveTo(r*.6,-r*.25);c.quadraticCurveTo(r*1.5,-r*1.35,r*2.35,-r*.6);
+    c.quadraticCurveTo(r*1.95,-r*.15,r*1.85,r*.25);c.quadraticCurveTo(r*1.55,-r*.05,r*1.3,r*.35);c.quadraticCurveTo(r*1.05,r*.05,r*.65,r*.35);c.closePath();
+    c.fillStyle=fl?'#fff':T.dk;c.fill();outl(c,lw);c.restore()}
+  for(const k of[-1,1]){c.beginPath();c.moveTo(k*r*.25,-r*.8);c.lineTo(k*r*.55,-r*1.35);c.lineTo(k*r*.75,-r*.6);c.closePath();c.fillStyle=fl?'#fff':T.col;c.fill();outl(c,lw)}
+  c.beginPath();c.arc(0,0,r,0,7);c.fillStyle=fl?'#fff':T.col;c.fill();
+  if(!fl){c.save();c.beginPath();c.arc(0,0,r,0,7);c.clip();c.beginPath();c.arc(r*.25,r*.35,r,0,7);c.fillStyle=T.dk;c.fill();c.beginPath();c.arc(-r*.05,-r*.08,r*.92,0,7);c.fillStyle=T.col;c.fill();c.restore()}
+  c.beginPath();c.arc(0,0,r,0,7);outl(c,lw);
+  for(const k of[-1,1])eye(c,k*r*.38,-r*.15,r*.27,fl,lw*.8,'#ffe14d');
+  c.fillStyle='#fff';for(const k of[-1,1]){c.beginPath();c.moveTo(k*r*.12,r*.35);c.lineTo(k*r*.22,r*.7);c.lineTo(k*r*.32,r*.35);c.closePath();c.fill();outl(c,lw*.6)}
+}
+function drawOgre(c,s,m){
+  const r=s/2,lw=Math.max(2,s*.035),fl=m.fl>0,T=TYPES.ogre;
+  for(const k of[-1,1]){c.beginPath();c.moveTo(k*r*.45,-r*.55);c.quadraticCurveTo(k*r*1.05,-r*.75,k*r*1.0,-r*1.25);c.quadraticCurveTo(k*r*.8,-r*.8,k*r*.3,-r*.72);c.closePath();c.fillStyle='#f4e7c6';c.fill();outl(c,lw)}
+  const sh=()=>{c.beginPath();c.ellipse(0,0,r*.95,r*.85,0,0,7)};
+  sh();c.fillStyle=fl?'#fff':T.col;c.fill();
+  if(!fl){c.save();sh();c.clip();c.beginPath();c.ellipse(r*.22,r*.3,r*.95,r*.85,0,0,7);c.fillStyle=T.dk;c.fill();c.beginPath();c.ellipse(-r*.05,-r*.08,r*.9,r*.78,0,0,7);c.fillStyle=T.col;c.fill();c.restore()}
+  sh();outl(c,lw);
+  for(const k of[-1,1])eye(c,k*r*.33,-r*.12,r*.19,fl,lw*.8,'#ffe14d');
+  c.lineCap='round';for(const k of[-1,1]){c.beginPath();c.moveTo(k*r*.55,-r*.42);c.lineTo(k*r*.12,-r*.28);c.lineWidth=lw*2.2;c.strokeStyle=INK;c.stroke()}
+  c.beginPath();c.moveTo(-r*.55,r*.3);c.quadraticCurveTo(0,r*.75,r*.55,r*.3);c.quadraticCurveTo(0,r*.45,-r*.55,r*.3);c.fillStyle='#4a0f20';c.fill();outl(c,lw*.8);
+  for(const k of[-1,1]){c.beginPath();c.moveTo(k*r*.42,r*.42);c.lineTo(k*r*.36,r*.1);c.lineTo(k*r*.28,r*.45);c.closePath();c.fillStyle='#f4e7c6';c.fill();outl(c,lw*.6)}
+  // запас здоровья
+  if(m.hp<T.hp){for(let i=0;i<T.hp;i++){c.beginPath();c.arc((i-(T.hp-1)/2)*r*.3,-r*1.05,r*.09,0,7);c.fillStyle=i<m.hp?'#ff5d73':'rgba(255,255,255,.25)';c.fill();outl(c,lw*.5)}}
+}
+function drawMonster(m){
+  const p=mPos(m);let s=p.s;if(m.lunge>0)s*=1+(.18-m.lunge)*8;
+  cx.save();cx.translate(p.x,p.y);
+  // тень на земле
+  cx.save();cx.globalAlpha=.35;cx.fillStyle='#000';cx.beginPath();cx.ellipse(0,s*.62+10*U,s*.38,s*.08,0,0,7);cx.fill();cx.restore();
+  if(m.ty==='blob')drawBlob(cx,s,m);else if(m.ty==='bat')drawBat(cx,s,m);else drawOgre(cx,s,m);
+  cx.restore();
+}
+function fist(c,x,y,r,glow,lw,col,dk){
+  if(glow>0){c.save();c.globalAlpha=.35+.35*Math.sin(performance.now()/60);c.fillStyle='#ffb020';c.beginPath();c.arc(x,y,r*1.45,0,7);c.fill();c.restore()}
+  c.beginPath();c.ellipse(x,y,r,r*.9,0,0,7);c.fillStyle=col;c.fill();
+  c.save();c.beginPath();c.ellipse(x,y,r,r*.9,0,0,7);c.clip();c.beginPath();c.ellipse(x+r*.2,y+r*.3,r,r*.9,0,0,7);c.fillStyle=dk;c.fill();c.beginPath();c.ellipse(x-r*.05,y-r*.08,r*.92,r*.8,0,0,7);c.fillStyle=col;c.fill();c.restore();
+  c.beginPath();c.ellipse(x,y,r,r*.9,0,0,7);outl(c,lw);
+  c.lineCap='round';for(let i=-1;i<=1;i++){c.beginPath();c.moveTo(x+i*r*.35,y-r*.85);c.lineTo(x+i*r*.35,y-r*.35);c.lineWidth=lw*.8;c.strokeStyle=INK;c.stroke()}
+}
+function drawBoss(now){
+  const B=G.boss;if(!B)return;
+  const R=Math.min(W*.3,H*.17),bx=W/2+B.rx,by=H*.34+B.y*H+Math.sin(now/400)*4*U,lw=Math.max(3,R*.05);
+  const col=B.fl>0?'#fff':'#5b7cff',dk=B.fl>0?'#fff':'#3346b5';
+  cx.save();if(B.dead){cx.globalAlpha=clamp(1-G.t/2.4,0,1)}
+  // туловище
+  cx.beginPath();cx.moveTo(bx-R*1.5,H+20);cx.quadraticCurveTo(bx-R*1.6,by+R*.6,bx-R*.7,by+R*.55);cx.lineTo(bx+R*.7,by+R*.55);cx.quadraticCurveTo(bx+R*1.6,by+R*.6,bx+R*1.5,H+20);cx.closePath();
+  cx.fillStyle=col;cx.fill();outl(cx,lw);
+  // пояс с орнаментом
+  cx.fillStyle=B.fl>0?'#fff':'#c9312c';cx.fillRect(bx-R*1.55,by+R*2.1,R*3.1,R*.32);cx.strokeStyle=INK;cx.lineWidth=lw;cx.strokeRect(bx-R*1.55,by+R*2.1,R*3.1,R*.32);
+  cx.strokeStyle='#ffcf33';cx.lineWidth=lw*.6;for(let i=-4;i<=4;i++){const x=bx+i*R*.33,y=by+R*2.26;cx.beginPath();cx.moveTo(x-R*.1,y);cx.quadraticCurveTo(x,y-R*.12,x+R*.1,y);cx.quadraticCurveTo(x,y+R*.12,x-R*.1,y);cx.stroke()}
+  // рога
+  for(const k of[-1,1]){cx.beginPath();cx.moveTo(bx+k*R*.5,by-R*.6);cx.quadraticCurveTo(bx+k*R*1.25,by-R*.8,bx+k*R*1.15,by-R*1.55);cx.quadraticCurveTo(bx+k*R*.9,by-R*.95,bx+k*R*.25,by-R*.78);cx.closePath();cx.fillStyle='#f4e7c6';cx.fill();outl(cx,lw)}
+  // голова
+  const hd=()=>{cx.beginPath();cx.ellipse(bx,by,R,R*.92,0,0,7)};
+  hd();cx.fillStyle=col;cx.fill();
+  if(B.fl<=0){cx.save();hd();cx.clip();cx.beginPath();cx.ellipse(bx+R*.22,by+R*.3,R,R*.92,0,0,7);cx.fillStyle=dk;cx.fill();cx.beginPath();cx.ellipse(bx-R*.05,by-R*.08,R*.95,R*.85,0,0,7);cx.fillStyle=col;cx.fill();cx.restore()}
+  hd();outl(cx,lw);
+  const stun=B.ph==='stun';
+  for(const k of[-1,1]){
+    if(stun){cx.lineWidth=lw*1.4;cx.strokeStyle=INK;cx.beginPath();cx.moveTo(bx+k*R*.42-R*.1,by-R*.2);cx.lineTo(bx+k*R*.42+R*.1,by);cx.moveTo(bx+k*R*.42+R*.1,by-R*.2);cx.lineTo(bx+k*R*.42-R*.1,by);cx.stroke()}
+    else eye(cx,bx+k*R*.4,by-R*.1,R*.2,B.fl>0,lw*.8,'#ffe14d');
+    cx.lineCap='round';cx.beginPath();cx.moveTo(bx+k*R*.68,by-R*.45);cx.lineTo(bx+k*R*.18,by-R*.3);cx.lineWidth=lw*2.4;cx.strokeStyle=INK;cx.stroke();
+  }
+  cx.beginPath();cx.moveTo(bx-R*.55,by+R*.38);cx.quadraticCurveTo(bx,by+R*(B.ph==='tele'?.95:.7),bx+R*.55,by+R*.38);cx.quadraticCurveTo(bx,by+R*.5,bx-R*.55,by+R*.38);cx.fillStyle='#3a0a1a';cx.fill();outl(cx,lw*.8);
+  for(const k of[-1,1]){cx.beginPath();cx.moveTo(bx+k*R*.42,by+R*.5);cx.lineTo(bx+k*R*.36,by+R*.18);cx.lineTo(bx+k*R*.27,by+R*.52);cx.closePath();cx.fillStyle='#f4e7c6';cx.fill();outl(cx,lw*.6)}
+  // кулаки
+  for(const k of[-1,1]){
+    let fx=bx+k*R*1.45,fy=by+R*1.55,fr=R*.48,glow=0;
+    if(k===B.side&&(B.ph==='tele'||B.ph==='slam')){
+      if(B.ph==='tele'){const u=clamp(B.pt/1.35,0,1);fx=bx+k*R*lerp(1.45,1.2,u);fy=by+R*lerp(1.55,-.25,u*u*(3-2*u));glow=1}
+      else{const u=clamp(B.pt/.3,0,1);fx=lerp(bx+k*R*1.2,W/2,u);fy=lerp(by-R*.25,H*.55,u);fr=R*.48*lerp(1,4.2,u*u)}
+    }
+    if(!(k===B.side&&B.ph==='slam'))fist(cx,fx,fy,fr,glow,lw,col,dk);else B.__slam={fx,fy,fr};
+  }
+  cx.restore();
+  // слабое место
+  if(G.mode==='boss'&&!B.dead){
+    const zs=stun?['L','C','R']:[B.weak];
+    for(const z of zs){const x=W*ZX[z],y=H*.36,pr=(26+6*Math.sin(now/120))*U;
+      cx.save();cx.globalAlpha=.9;cx.strokeStyle='#ffcf33';cx.lineWidth=5*U;cx.beginPath();cx.arc(x,y,pr,0,7);cx.stroke();
+      cx.beginPath();cx.arc(x,y,pr*.45,0,7);cx.fillStyle='#ffcf33';cx.fill();
+      cx.font='800 '+Math.round(16*U)+'px Rubik,system-ui,sans-serif';cx.textAlign='center';cx.fillStyle='#ffcf33';cx.strokeStyle=INK;cx.lineWidth=4*U;cx.strokeText('БЕЙ',x,y-pr-8*U);cx.fillText('БЕЙ',x,y-pr-8*U);cx.restore()}
+  }
+  if(B.ph==='slam'&&B.__slam){const s=B.__slam;fist(cx,s.fx,s.fy,s.fr,1,lw*2,col,dk)}
+}
+
+/* ---------- кадр ---------- */
+function heart(x,y,r,full){cx.beginPath();cx.moveTo(x,y+r*.9);cx.bezierCurveTo(x-r*1.6,y-r*.2,x-r*.7,y-r*1.3,x,y-r*.45);cx.bezierCurveTo(x+r*.7,y-r*1.3,x+r*1.6,y-r*.2,x,y+r*.9);cx.fillStyle=full?'#ff4d6d':'rgba(255,255,255,.18)';cx.fill();cx.lineWidth=2.5;cx.strokeStyle=INK;cx.stroke()}
+function txt(t,x,y,size,col,al){cx.font='900 '+Math.round(size)+'px Rubik,system-ui,sans-serif';cx.textAlign=al||'center';cx.textBaseline='middle';cx.lineJoin='round';cx.lineWidth=size*.22;cx.strokeStyle=INK;cx.strokeText(t,x,y);cx.fillStyle=col||'#fff';cx.fillText(t,x,y)}
+function draw(now){
+  if(!BG)BG=makeBG();
+  cx.save();
+  if(G.shake>0){const a=G.shake*22*U;cx.translate(rnd(-a,a),rnd(-a,a))}
+  cx.drawImage(BG,0,0,W,H);
+  if(G.mode!=='menu'){
+    const ms=G.mons.slice().sort((a,b)=>b.z-a.z);for(const m of ms)drawMonster(m);
+    if(G.boss)drawBoss(now);
+    for(const t of G.tr){cx.save();cx.globalAlpha=t.l/.09;cx.strokeStyle='#fff4a8';cx.lineWidth=6*U;cx.lineCap='round';cx.beginPath();cx.moveTo(t.x0,t.y0);cx.lineTo(t.x1,t.y1);cx.stroke();cx.strokeStyle='#ffcf33';cx.lineWidth=12*U;cx.globalAlpha*=.4;cx.stroke();cx.restore()}
+    for(const p of G.parts){cx.globalAlpha=clamp(p.l/p.m,0,1);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,p.r,0,7);cx.fill()}cx.globalAlpha=1;
+    for(const t of G.texts){cx.globalAlpha=clamp(t.l/t.m*1.5,0,1);txt(t.t,t.x,t.y,t.s*U,t.c)}cx.globalAlpha=1;
+  }
+  cx.restore();
+  if(G.mode==='menu')return;
+  // прицелы и руки
+  for(let s=0;s<2;s++){const h=HS[s];const tap=IN.src!=='cam'&&h.tapT&&now-h.tapT<350;if(!(IN.src==='cam'&&h.vis)&&!tap)continue;
+    if(G.mode==='wave'||G.mode==='intro'){
+      const x=h.ax,y=h.ay,r=24*U;cx.save();cx.strokeStyle=h.trig||tap?'#ff5d73':'#ffcf33';cx.lineWidth=4*U;
+      cx.beginPath();cx.arc(x,y,r,0,7);cx.stroke();cx.beginPath();for(const [a,b] of[[1,0],[-1,0],[0,1],[0,-1]]){cx.moveTo(x+a*r*.5,y+b*r*.5);cx.lineTo(x+a*r*1.45,y+b*r*1.45)}cx.stroke();
+      cx.fillStyle=cx.strokeStyle;cx.beginPath();cx.arc(x,y,4*U,0,7);cx.fill();cx.restore();
+    }else if(G.mode==='boss'&&IN.src==='cam'){
+      const p=toScreen(h.cx,h.cy);cx.save();cx.globalAlpha=.6;cx.fillStyle=IN.block?'#5dff8a':'#fff';cx.beginPath();cx.arc(p.x,p.y,(16+h.sz*60)*U,0,7);cx.fill();cx.globalAlpha=1;cx.font=Math.round(26*U)+'px system-ui';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('✊',p.x,p.y);cx.restore();
+    }}
+  // интерфейс
+  const top=SAT+14;
+  for(let i=0;i<5;i++)heart(26*U+i*30*U,top+14*U,11*U,i<G.hearts);
+  txt(String(G.score),14*U,top+46*U,24*U,'#ffcf33','left');
+  if(G.mode==='wave'){const left=WAVE.length-G.kills;txt('Монстров: '+left,14*U,top+76*U,17*U,'#fff','left')}
+  if(G.boss&&(G.mode==='boss'||G.mode==='bossIntro')){
+    const B=G.boss,bw=W*.62,bx=W*.19,by=top+88*U;
+    txt('ДӘУ',W/2,by-16*U,20*U,'#fff');
+    cx.fillStyle='rgba(0,0,0,.5)';cx.fillRect(bx,by,bw,14*U);cx.fillStyle='#ff4d6d';cx.fillRect(bx,by,bw*B.hp/B.max,14*U);cx.strokeStyle='#fff';cx.lineWidth=2;cx.strokeRect(bx,by,bw,14*U);
+  }
+  if(G.msgT>0){const a=clamp(G.msgT/.3,0,1),sc=1+Math.max(0,.15-(G.msgD-G.msgT))*2;cx.globalAlpha=a;txt(G.msg,W/2,H*.2,Math.min(34*U,W*.075)*sc,'#fff');cx.globalAlpha=1}
+  if(IN.src==='cam'&&IN.hands===0&&(G.mode==='wave'||G.mode==='boss'))txt('Покажи руки камере',W/2,H*.88,20*U,'#ffcf33');
+  if(G.hurt>0){cx.save();cx.globalAlpha=G.hurt;const gr=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(20,6,40,.85)');cx.fillStyle=gr;cx.fillRect(0,0,W,H);cx.restore()}
+}
+
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  detect(now);update(dt,now);draw(now);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.__T={G,HS,IN,toScreen,mPos,handsIn,startBoss,newGame};
+}
+</script>
+</body>
+</html>
