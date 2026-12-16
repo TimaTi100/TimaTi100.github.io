@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Бой с крабом — прототип</title>
+<meta name="theme-color" content="#1b2a3a">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1a1230;--card:rgba(255,250,240,.95);--red:#e0392f;--gold:#ffd24a;--ok:#5fd35a;--violet:#4a2fd6}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#1b2a3a;color:var(--ink);font-family:Rubik,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#g{position:fixed;inset:0;width:100%;height:100%;display:block}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 14px);pointer-events:none;z-index:4}
+.scr>*{pointer-events:auto}
+.hide{display:none!important}
+.sp{flex:1}
+.card{background:var(--card);border-radius:22px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.big{display:block;width:100%;height:68px;border:0;border-radius:18px;background:var(--red);color:#fff;font:800 22px Rubik,system-ui,sans-serif;cursor:pointer}
+.big:active{transform:scale(.98)}
+.link{display:block;width:100%;min-height:48px;margin-top:6px;border:0;background:none;color:var(--ink);font:500 16px Rubik,system-ui,sans-serif;text-decoration:underline;cursor:pointer}
+.bar{height:10px;border-radius:5px;background:rgba(26,18,48,.15);margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10px rgba(0,0,0,.6)}
+.sub{font-size:17px;font-weight:500;margin-top:10px;color:#fff;line-height:1.35;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+.rules{font-size:16px;line-height:1.45;margin-bottom:14px}
+.rules b{font-weight:800}
+#ver{position:fixed;left:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);z-index:7;font:500 11px Rubik,sans-serif;color:rgba(255,255,255,.75);text-shadow:0 1px 3px #000;pointer-events:none}
+
+#cw{position:fixed;z-index:6;border:4px solid var(--red);border-radius:22px;overflow:hidden;background:#000;aspect-ratio:3/4}
+#cw.ok{border-color:var(--ok)}
+#cw.off{display:none}
+#cw video,#cw canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
+#cw video{object-fit:cover}
+#cw.wbig{width:min(70vw,320px);left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 16px)}
+#cw.wsmall{width:74px;right:10px;top:calc(env(safe-area-inset-top) + 84px);border-width:3px;border-radius:14px}
+
+#load,#calib,#res,#err{justify-content:flex-end}
+#lt{font-size:20px;font-weight:700}
+#lp{font-size:15px;margin-top:6px;opacity:.8}
+.dots{display:flex;gap:8px;margin-bottom:12px}
+.dots i{width:34px;height:7px;border-radius:4px;background:rgba(26,18,48,.18)}
+.dots i.on{background:var(--red)}
+#c1{font-size:32px;font-weight:800;line-height:1.05}
+#c2{font-size:18px;margin-top:8px;line-height:1.35}
+#hint{color:var(--red);font-weight:700;font-size:16px;margin-top:10px}
+
+#hud{padding:0;pointer-events:none}
+#hud .tb{display:flex;gap:8px;position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);pointer-events:auto}
+#hud .tb button{flex:1;height:64px;border:0;border-radius:18px;background:rgba(255,255,255,.92);font:800 19px Rubik,sans-serif;color:var(--ink)}
+#hud .tb button:active{background:var(--gold)}
+#rt{font-size:38px;font-weight:800;line-height:1.05}
+#rs{font-size:17px;margin:10px 0 14px;line-height:1.45}
+#et{font-size:17px;line-height:1.4;margin-bottom:14px}
+</style>
+</head>
+<body>
+<canvas id="g"></canvas>
+<div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
+<div id="ver">прототип v6</div>
+<div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
+
+<div id="start" class="scr">
+  <div><h1>Бой с крабом</h1><p class="sub">Монстры вышли на улицы. Первый противник — краб. Бей его руками, уходи от клешни.</p></div>
+  <div class="sp"></div>
+  <div class="card">
+    <p class="rules">👊 <b>Бей кулаками</b> в сторону экрана. 20 попаданий — и краб в нокауте.<br>↔️ Когда краб <b>замахнулся клешнёй</b>, наклонись в другую сторону или присядь.<br>❤️ У тебя 5 жизней.<br>📱 Поставь телефон вертикально на уровне груди и отойди на 1,5–2 метра.</p>
+    <button class="big" id="bCam">Поехали</button>
+    <button class="link" id="bDemo">Попробовать без камеры (пальцем)</button>
+  </div>
+</div>
+
+<div id="load" class="scr hide"><div class="card"><p id="lt">Включаю камеру…</p><p id="lp">Загружаю распознавание движений…</p><div class="bar"><i id="lbar"></i></div></div></div>
+
+<div id="calib" class="scr hide"><div class="card"><div class="dots"><i></i><i></i></div><p id="c1"></p><p id="c2"></p><p id="hint" class="hide"></p></div></div>
+
+<div id="hud" class="scr hide"><div class="tb hide" id="tb"><button id="dL">← Уклон</button><button id="dR">Уклон →</button></div></div>
+
+<div id="res" class="scr hide"><div class="card"><p id="rt"></p><p id="rs"></p><button class="big" id="bAgain">Ещё раз</button><button class="link" id="bMenu">В начало</button></div></div>
+
+<div id="err" class="scr hide"><div class="card"><p id="et"></p><button class="big" id="bRetry">Попробовать снова</button><button class="link" id="bErrDemo">Играть без камеры</button></div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const MP=window.MP_BASE||'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
+const MODEL=window.MODEL_URL||'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+
+/* ---------- настройки боя (первый, лёгкий враг) ---------- */
+const CFG={hp:20,lives:5,firstAtk:3.2,gapMin:3.0,gapMax:4.6,windup:1.05,f1:.10,f2:.17,f3:.13,recover:.35,lean:.36,duck:.42};
+
+/* ---------- картинки ---------- */
+const IMG={};const NAMES=['fon','stoika','zamakh','udar1','udar2','udar3','zamakhR','udar1R','udar2R','udar3R','nokaut'];
+const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=6'})));
+
+/* ---------- холст ---------- */
+const cv=$('g'),cx=cv.getContext('2d');let W=0,H=0,DPR=1;
+let SAT=0;
+function resize(){SAT=($('satm')&&$('satm').offsetHeight)||0;DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+
+/* ---------- звук ---------- */
+let AC=null,NB=null;
+function audioOn(){try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate*.5|0,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}AC.resume()}catch(e){}}
+function tone(f0,f1,g0,len,type,dl){if(!AC)return;const n=AC.currentTime+(dl||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f0,n);o.frequency.exponentialRampToValueAtTime(f1,n+len);g.gain.setValueAtTime(g0,n);g.gain.exponentialRampToValueAtTime(.001,n+len);o.connect(g).connect(AC.destination);o.start(n);o.stop(n+len+.02)}
+function noise(len,f,q,g0,f1){if(!AC)return;const n=AC.currentTime,s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;b.type='bandpass';b.frequency.setValueAtTime(f,n);if(f1)b.frequency.exponentialRampToValueAtTime(f1,n+len);b.Q.value=q;g.gain.setValueAtTime(g0,n);g.gain.exponentialRampToValueAtTime(.001,n+len);s.connect(b).connect(g).connect(AC.destination);s.start(n);s.stop(n+len+.02)}
+function snd(t){try{if(!AC)return;
+  if(t==='hit'){tone(170,55,.7,.16,'sine');noise(.09,1800,.8,.5)}
+  else if(t==='wind'){noise(.5,500,2,.18,1400);tone(90,140,.12,.5,'sawtooth')}
+  else if(t==='swish'){noise(.22,900,1.2,.5,3500)}
+  else if(t==='snap'){noise(.05,3200,4,.7);tone(900,300,.25,.06,'square')}
+  else if(t==='hurt'){tone(140,60,.45,.35,'sawtooth');noise(.25,400,1,.4)}
+  else if(t==='dodge'){tone(500,1100,.22,.16,'triangle')}
+  else if(t==='ko'){[523,659,784,1047].forEach((f,i)=>tone(f,f,.28,.22,'triangle',i*.12))}
+  else if(t==='lose'){[392,330,262].forEach((f,i)=>tone(f,f*.97,.3,.3,'sawtooth',i*.2))}
+  else if(t==='tick'){tone(880,880,.15,.08,'square')}
+}catch(e){}}
+let wake=null;async function keepAwake(){try{if(navigator.wakeLock&&!wake)wake=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&wake){wake=null;keepAwake()}});
+
+/* ---------- экраны ---------- */
+const screens=['start','load','calib','hud','res','err'];
+function show(id){for(const s of screens)$(s).classList.toggle('hide',s!==id)}
+let MODE='start';
+
+/* ---------- камера и модель ---------- */
+const vid=$('cam'),cw=$('cw'),pv=$('pv'),pc=pv.getContext('2d');
+let lmk=null,lmkP=null,stream=null,lastVT=-1,lastDet=0;
+async function fetchP(url,onp){
+  const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);
+  const total=+r.headers.get('content-length')||0;
+  if(!r.body){const b=new Uint8Array(await r.arrayBuffer());onp(1,b.length);return b}
+  const rd=r.body.getReader(),ch=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;onp(total?got/total:0,got)}
+  const out=new Uint8Array(got);let o=0;for(const c of ch){out.set(c,o);o+=c.length}return out;
+}
+function progL(f,g){$('lbar').style.width=(f?f*100:Math.min(95,g/60000))+'%';$('lp').textContent='Загружаю распознавание движений: '+(f?Math.round(f*100)+'%':(g/1048576).toFixed(1)+' МБ')}
+async function loadModel(){
+  if(window.__fakeLmk)return window.__fakeLmk;
+  const [mod,buf]=await Promise.all([import(MP+'/vision_bundle.mjs'),fetchP(MODEL,progL)]);
+  $('lp').textContent='Запускаю распознавание…';
+  const fs=await mod.FilesetResolver.forVisionTasks(MP+'/wasm');
+  const opt=d=>({baseOptions:{modelAssetBuffer:buf.slice(),delegate:d},runningMode:'VIDEO',numPoses:1});
+  try{return await mod.PoseLandmarker.createFromOptions(fs,opt('GPU'))}
+  catch(e){return await mod.PoseLandmarker.createFromOptions(fs,opt('CPU'))}
+}
+function fail(m){stopCam();$('et').textContent=m;show('err');MODE='err'}
+async function startCam(){
+  audioOn();keepAwake();
+  IN.src='cam';MODE='load';show('load');$('lt').textContent='Включаю камеру…';
+  if(!window.isSecureContext)return fail('Камера работает только на сайте с https. Открой игру по ссылке, которая начинается с https://');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return fail('Этот браузер не даёт доступ к камере. Открой игру в Chrome или Safari.');
+  if(!lmkP){lmkP=loadModel();lmkP.catch(()=>{})}
+  try{
+    if(!stream){stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});vid.srcObject=stream}
+    cw.className='wbig';await vid.play();
+  }catch(e){
+    return fail(e.name==='NotAllowedError'&&window.self!==window.top?'В этом окне камера заблокирована. Открой игру по ссылке в Chrome или Safari.':e.name==='NotAllowedError'?'Доступ к камере запрещён. Разреши камеру для этого сайта в настройках браузера и нажми «Попробовать снова».':e.name==='NotFoundError'?'Не нашёл фронтальную камеру.':'Камера не включилась: '+(e.message||e.name));
+  }
+  $('lt').textContent='Камера включена';
+  try{lmk=await lmkP}catch(e){lmkP=null;return fail('Не загрузилось распознавание движений. Проверь интернет и попробуй снова. ('+(e.message||e)+')')}
+  await imgP;beginCalib();
+}
+function stopCam(){if(stream){for(const t of stream.getTracks())t.stop();stream=null;vid.srcObject=null}cw.className='off'}
+vid.addEventListener('loadedmetadata',()=>{if(vid.videoWidth)cw.style.aspectRatio=vid.videoWidth+'/'+vid.videoHeight});
+
+function drawPv(){
+  const w=pv.width,h=pv.height,lm=IN.lm;pc.clearRect(0,0,w,h);if(!lm)return;
+  pc.strokeStyle='rgba(255,255,255,.85)';pc.lineWidth=4;pc.beginPath();
+  for(const [a,b] of[[11,12],[11,13],[13,15],[12,14],[14,16]]){pc.moveTo(lm[a].x*w,lm[a].y*h);pc.lineTo(lm[b].x*w,lm[b].y*h)}
+  pc.stroke();
+  for(const [i,c] of[[0,'#ffd24a'],[15,'#ff4b4b'],[16,'#ff4b4b']]){pc.fillStyle=c;pc.beginPath();pc.arc(lm[i].x*w,lm[i].y*h,i?9:8,0,7);pc.fill()}
+}
+
+/* ---------- распознавание ---------- */
+const vis=(p,t)=>p&&(p.visibility===undefined||p.visibility>t);
+const mkH=()=>({vis:false,pw:null,pe:null,pt:0,v:0,armed:true,last:0});
+const IN={src:'cam',pose:false,lm:null,flip:false,baseX:.5,noseY0:.3,sw0:100,swH:[],off:0,duck:0,bp:null,bodyFast:false,H:[mkH(),mkH()],hist:[],lostT:0,
+  // для режима без камеры
+  dOff:0,dT:0};
+function detect(now){
+  if(IN.src!=='cam'||!lmk||vid.readyState<2)return;
+  if(now-lastDet<30||vid.currentTime===lastVT)return;
+  lastDet=now;lastVT=vid.currentTime;
+  let r;try{r=lmk.detectForVideo(vid,now)}catch(e){return}
+  const lm=r&&r.landmarks&&r.landmarks[0];
+  IN.lm=lm||null;IN.pose=!!(lm&&vis(lm[0],.5)&&vis(lm[11],.5)&&vis(lm[12],.5));
+  cw.classList.toggle('ok',IN.pose);drawPv();
+  if(!IN.pose){for(const h of IN.H){h.vis=false;h.pw=null}return}
+  const vw=vid.videoWidth||4,vh=vid.videoHeight||3,S=IN.flip?1:-1;
+  const a=lm[11],b=lm[12],sx=(a.x+b.x)/2,sy=(a.y+b.y)/2;
+  const sw=Math.max(1,Math.hypot((a.x-b.x)*vw,(a.y-b.y)*vh));
+  IN.swH.push([now,sw]);while(IN.swH.length>1&&now-IN.swH[0][0]>1500)IN.swH.shift();
+  const sc=Math.max(...IN.swH.map(q=>q[1]));
+  const rel=p=>({x:S*(p.x-sx)*vw/sc,y:(p.y-sy)*vh/sc});
+  IN.noseX=lm[0].x;IN.noseY=lm[0].y;IN.swPx=sw;
+  IN.off=S*(lm[0].x-IN.baseX)*vw/sc;
+  IN.duck=(lm[0].y-IN.noseY0)*vh/IN.sw0;
+  const bp=IN.bp,bdt=bp?(now-bp.t)/1000:0;
+  IN.bodyFast=!!(bp&&bdt>0&&bdt<.2&&Math.hypot((sx-bp.x)*vw,(sy-bp.y)*vh)/sc/bdt>2.0);
+  IN.bp={x:sx,y:sy,t:now};
+  IN.hist.push([now,IN.off,IN.duck]);while(IN.hist.length&&now-IN.hist[0][0]>700)IN.hist.shift();
+  const nose=rel(lm[0]);
+  const ids=IN.flip?[[12,14,16],[11,13,15]]:[[11,13,15],[12,14,16]];
+  for(let i=0;i<2;i++){
+    const h=IN.H[i],[si,ei,wi]=ids[i],Sp=lm[si],Ep=lm[ei],Wp=lm[wi];
+    h.vis=vis(Wp,.3)&&vis(Ep,.3)&&Wp.x>0&&Wp.x<1&&Wp.y>0&&Wp.y<1.02;
+    if(!h.vis){h.pw=null;continue}
+    const s=rel(Sp),e=rel(Ep),w=rel(Wp);
+    const wn={x:w.x-nose.x,y:w.y-nose.y},es={x:e.x-s.x,y:e.y-s.y};
+    let v=0;
+    if(h.pw&&now-h.pt>0&&now-h.pt<200){const dt=(now-h.pt)/1000;v=Math.max(Math.hypot(wn.x-h.pw.x,wn.y-h.pw.y),Math.hypot(es.x-h.pe.x,es.y-h.pe.y))/dt}
+    h.v=v;h.pw=wn;h.pe=es;h.pt=now;h.wy=w.y;
+    if(v<1.1)h.armed=true;
+    // удар: быстрое движение руки (не всего тела), рука выше пояса, рука «перезарядилась»
+    if(h.armed&&v>2.5&&!IN.bodyFast&&w.y<1.3&&now-h.last>260){h.armed=false;h.last=now;onPunch(i,w.y)}
+  }
+}
+function adaptBase(dt){
+  if(IN.src!=='cam'||!IN.pose||Math.abs(IN.off)>.3||Math.abs(IN.duck)>.2)return;
+  const k=Math.min(1,dt*.6);IN.baseX+=(IN.noseX-IN.baseX)*k;IN.noseY0+=(IN.noseY-IN.noseY0)*k;IN.sw0+=(IN.swPx-IN.sw0)*k*.5;
+}
+// лучший уклон за последние ~0.6 с: >0 вправо, <0 влево
+function dodgeState(){
+  if(IN.src==='demo')return{r:IN.dT>0&&IN.dOff>0?1:0,l:IN.dT>0&&IN.dOff<0?1:0,d:0};
+  let r=0,l=0,d=0;for(const [,o,dk] of IN.hist){r=Math.max(r,o);l=Math.max(l,-o);d=Math.max(d,dk)}return{r,l,d};
+}
+
+/* ---------- калибровка ---------- */
+const CT=[['Встань в кадр','Отойди на 1,5–2 метра. В кадре нужны голова, плечи и обе руки'],['Наклонись влево','Так я пойму, где лево и где право'],['Готово!','Краб уже идёт…']];
+let C=null;
+function beginCalib(){MODE='calib';show('calib');cw.className='wbig'+(IN.pose?' ok':'');C={k:0,t:0,n:0,ax:0,ay:0,as:0,hold:0};IN.flip=false;calibUI()}
+function calibUI(){$('c1').textContent=CT[C.k][0];$('c2').textContent=CT[C.k][1];$('hint').classList.add('hide');document.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i<=Math.min(C.k,1)))}
+function cnext(){C.k++;C.t=0;C.hold=0;calibUI();snd('tick')}
+function hint(t){$('hint').textContent=t;$('hint').classList.remove('hide')}
+function calibStep(dt){
+  C.t+=dt;const A=IN.H[0],B=IN.H[1];
+  if(C.k===0){
+    if(IN.pose&&A.vis&&B.vis){C.ax+=IN.noseX;C.ay+=IN.noseY;C.as+=IN.swPx;C.n++}
+    if(C.n>=40){IN.baseX=C.ax/C.n;IN.noseY0=C.ay/C.n;IN.sw0=C.as/C.n;cnext()}
+    else if(C.t>6)hint(IN.pose?'Не вижу обе руки. Отойди чуть дальше':'Не вижу тебя целиком. Нужен свет, телефон на уровне груди');
+  }else if(C.k===1){
+    if(IN.pose&&Math.abs(IN.off)>.4){C.hold+=dt;if(C.hold>.2){if(IN.off>0)IN.flip=true;cnext()}}else C.hold=0;
+    if(C.t>7)hint('Наклони голову и плечи влево, как будто уходишь от удара');
+  }else if(C.t>1.3){startFight()}
+}
+
+/* ---------- бой ---------- */
+let G=null;
+function startFight(){
+  audioOn();
+  G={hp:CFG.hp,lives:CFG.lives,t:0,mode:'idle',mt:0,side:1,next:CFG.firstAtk,frame:'stoika',wob:0,wobDir:1,flashes:[],hurt:0,scratch:0,msg:'',msgT:0,msgGood:true,stats:{hits:0,dodges:0,taken:0,atk:0},sink:0,end:null,endT:0,shake:0};
+  MODE='fight';show('hud');$('tb').classList.toggle('hide',IN.src!=='demo');
+  cw.className=IN.src==='cam'?'wsmall'+(IN.pose?' ok':''):'off';
+  say('БЕЙ!','good');
+}
+function say(t,kind){G.msg=t;G.msgT=kind==='ko'?2.2:1.15;G.msgK=kind===true?'good':kind===false?'bad':kind;G.msgAge=0}
+function hittable(){return G&&MODE==='fight'&&(G.mode==='idle'||G.mode==='windup'||G.mode==='recover')}
+function onPunch(i,wy){
+  if(MODE!=='fight'||!G||G.end)return;
+  if(!hittable()){return}
+  G.hp--;G.lostCell={i:G.hp,t:0};G.stats.hits++;G.wob=1;G.wobDir=i===0?1:-1;snd('hit');
+  const side=i===0?-1:1;
+  G.flashes.push({x:.5+side*(.09+Math.random()*.1),y:EYE-.04+Math.random()*.2,t:0,r:.9+Math.random()*.35});
+  if(G.hp<=0){G.hp=0;G.mode='ko';G.mt=0;G.frame='nokaut';G.end='win';snd('ko');say('НОКАУТ!','ko')}
+}
+function stepFight(dt){
+  G.t+=dt;G.mt+=dt;G.msgT-=dt;G.msgAge=(G.msgAge||0)+dt;if(G.lostCell)G.lostCell.t+=dt;G.hurt=Math.max(0,G.hurt-dt*1.6);G.scratch=Math.max(0,G.scratch-dt*2.2);G.wob=Math.max(0,G.wob-dt*3.2);G.shake=Math.max(0,G.shake-dt*3);
+  for(const f of G.flashes)f.t+=dt;G.flashes=G.flashes.filter(f=>f.t<.26);
+  if(IN.src==='demo'){IN.dT=Math.max(0,IN.dT-dt)}
+  if(G.end){
+    G.endT+=dt;
+    if(G.end==='lose'&&G.endT>.35){G.frame='stoika';G.mode='idle'}
+    if(G.end==='win'&&G.endT>1.3)G.sink=Math.min(1,(G.endT-1.3)/.8);
+    if(G.endT>(G.end==='win'?2.4:1.6))finish();
+    return;
+  }
+  const lost=IN.src==='cam'&&!IN.pose;
+  IN.lostT=lost?IN.lostT+dt:0;
+  if(G.mode==='idle'){
+    G.frame='stoika';
+    if(IN.lostT<.4)G.next-=dt;
+    if(G.next<=0){G.mode='windup';G.mt=0;G.side=G.forceSide||(Math.random()<.5?1:-1);G.forceSide=0;G.frame='zamakh';G.stats.atk++;snd('wind')}
+  }else if(G.mode==='windup'){
+    if(G.mt>=CFG.windup){G.mode='strike';G.mt=0;G.frame='udar1';snd('swish')}
+  }else if(G.mode==='strike'){
+    const t=G.mt;
+    if(t<CFG.f1)G.frame='udar1';
+    else if(t<CFG.f1+CFG.f2){if(G.frame!=='udar2'){G.frame='udar2';resolveHit()}}
+    else if(t<CFG.f1+CFG.f2+CFG.f3)G.frame='udar3';
+    else{G.mode='recover';G.mt=0;G.frame='stoika'}
+  }else if(G.mode==='recover'){
+    if(G.mt>CFG.recover){G.mode='idle';G.next=CFG.gapMin+Math.random()*(CFG.gapMax-CFG.gapMin)}
+  }
+}
+function resolveHit(){
+  const ds=dodgeState(),need=G.side===1?'r':'l';
+  const ok=ds[need]>CFG.lean||ds.d>CFG.duck;
+  if(ok){G.stats.dodges++;snd('dodge');say(ds.d>CFG.duck&&ds[need]<=CFG.lean?'НЫРОК!':'УВЕРНУЛСЯ!','good')}
+  else{
+    G.lives--;G.stats.taken++;G.hurt=1;G.scratch=1;G.shake=1;snd('snap');snd('hurt');
+    const wrong=ds[need==='r'?'l':'r']>CFG.lean;
+    say(wrong?'НЕ ТУДА!':'ПРОПУСТИЛ!','bad');
+    if(G.lives<=0){G.lives=0;G.end='lose';G.endT=0;snd('lose')}
+  }
+}
+function finish(){
+  MODE='res';show('res');cw.className='off';
+  const s=G.stats;
+  if(G.end==='win'){$('rt').textContent='Победа! Краб в нокауте';$('rs').innerHTML='Попаданий: <b>'+s.hits+'</b><br>Уклонов: <b>'+s.dodges+'</b> из '+s.atk+'<br>Осталось жизней: <b>'+G.lives+'</b> из '+CFG.lives}
+  else{$('rt').textContent='Краб победил';$('rs').innerHTML='До нокаута не хватило <b>'+G.hp+'</b> ударов<br>Уклонов: <b>'+s.dodges+'</b> из '+s.atk+'<br>Совет: как только краб поднял клешню, наклонись в другую сторону'}
+}
+
+/* ---------- отрисовка ---------- */
+function drawCover(img){const s=Math.max(W/img.width,H/img.height),w=img.width*s,h=img.height*s;cx.drawImage(img,(W-w)/2,(H-h)/2,w,h)}
+function star(x,y,R,col,n){cx.fillStyle=col;cx.beginPath();for(let i=0;i<n*2;i++){const a=i*Math.PI/n-Math.PI/2,r=i%2?R*.4:R;cx.lineTo(x+r*Math.cos(a),y+r*Math.sin(a))}cx.closePath();cx.fill()}
+function heart(x,y,s,full){cx.save();cx.translate(x,y);cx.scale(s/16,s/16);cx.beginPath();cx.moveTo(0,5);cx.bezierCurveTo(-1,3,-8,-1,-8,-5.5);cx.bezierCurveTo(-8,-9,-4,-10.5,0,-7);cx.bezierCurveTo(4,-10.5,8,-9,8,-5.5);cx.bezierCurveTo(8,-1,1,3,0,5);cx.closePath();cx.fillStyle=full?'#ff3b4e':'rgba(255,255,255,.25)';cx.fill();cx.lineWidth=1.6;cx.strokeStyle='rgba(0,0,0,.55)';cx.stroke();cx.restore()}
+const EYE=.5,LEG=.9877,HOR=.448;
+function bgRect(){const im=IMG.fon;if(!im)return{x:0,y:0,w:W,h:H};const s=Math.max(W/im.width,H/im.height),w=im.width*s,h=im.height*s;return{x:(W-w)/2,y:(H-h)/2,w,h}}
+// краб целиком: глаза на линии горизонта, ноги на дорожке
+function crabRect(){const im=IMG.stoika;if(!im)return null;const w=Math.min(W*1.06,H*.53),h=w*im.height/im.width,B=bgRect();let y=B.y+B.h*HOR-EYE*h;const maxY=H-h*LEG-6;if(y>maxY)y=maxY;return{x:(W-w)/2,y,w,h}}
+function drawCrab(){
+  // атака справа — свои кадры (…R), без зеркала
+  const atk=G.frame==='zamakh'||G.frame==='udar1'||G.frame==='udar2'||G.frame==='udar3';
+  const key=atk&&G.side===-1?G.frame+'R':G.frame;
+  const im=IMG[key]||IMG[G.frame]||IMG.stoika,R=crabRect();if(!im||!R)return;
+  const wx=G.wob>0?Math.sin(G.t*55)*G.wob*R.w*.025*G.wobDir:0;
+  const sc=1+G.wob*.015;
+  const y=R.y+G.sink*R.h*.25;
+  cx.save();cx.globalAlpha=1-G.sink*.9;
+  cx.translate(W/2+wx,y+R.h);cx.scale(sc,sc);
+  cx.drawImage(im,-R.w/2,-R.h,R.w,R.h);
+  cx.restore();
+}
+function rrect(x,y,w,h,r){cx.beginPath();if(cx.roundRect)cx.roundRect(x,y,w,h,r);else cx.rect(x,y,w,h)}
+function drawHUD(){
+  const top=SAT+10,bx=12,bw=W-24,bh=Math.round(clamp(W*.075,22,34)),by=top;
+  // рамка полоски жизни монстра
+  rrect(bx-4,by-4,bw+8,bh+8,10);cx.fillStyle='#120408';cx.fill();
+  cx.lineWidth=3;cx.strokeStyle='#ffe9a8';cx.stroke();
+  const n=CFG.hp,gap=3,sw=(bw-gap*(n+1))/n,low=G.hp<=5,blink=low&&Math.sin(G.t*14)>0;
+  for(let i=0;i<n;i++){
+    const x=bx+gap+i*(sw+gap),y=by+gap,h=bh-gap*2;
+    if(i<G.hp){
+      const gr=cx.createLinearGradient(0,y,0,y+h);
+      if(low){gr.addColorStop(0,blink?'#ffd0c0':'#ff9a7a');gr.addColorStop(.5,'#ff3b2f');gr.addColorStop(1,'#a00010')}
+      else{gr.addColorStop(0,'#fffbd0');gr.addColorStop(.35,'#ffe03a');gr.addColorStop(.75,'#ffa400');gr.addColorStop(1,'#ff6a00')}
+      rrect(x,y,sw,h,3);cx.fillStyle=gr;cx.fill();
+      cx.fillStyle='rgba(255,255,255,.55)';cx.fillRect(x+2,y+2,sw-4,Math.max(2,h*.18));
+    }else{rrect(x,y,sw,h,3);cx.fillStyle='#3a0d12';cx.fill()}
+  }
+  // только что выбитая ячейка вспыхивает белым и разлетается
+  const L=G.lostCell;if(L&&L.t<.35){const k=L.t/.35,x=bx+gap+L.i*(sw+gap)+sw/2,y=by+bh/2,s2=(1+k*1.6);cx.save();cx.globalAlpha=1-k;cx.fillStyle='#fff';rrect(x-sw*s2/2,y-(bh-gap*2)*s2/2,sw*s2,(bh-gap*2)*s2,4);cx.fill();cx.restore()}
+  // жизни игрока
+  for(let i=0;i<CFG.lives;i++)heart(bx+14+i*32,by+bh+26,24,i<G.lives);
+}
+// сочная надпись в духе аркад 90-х: толстый контур, градиент, тень, «выпрыгивает»
+const PAL={good:['#fffde0','#ffe62e','#ff9a00'],bad:['#ffe0dc','#ff3a2c','#9b0010'],ko:['#ffffff','#ffd21f','#ff5e00'],go:['#ffffff','#ffe62e','#ff7a00']};
+function juicy(t,x,y,size,kind,age){
+  const pal=PAL[kind]||PAL.good,pop=age<.22?.35+.65*(1+2.2*Math.pow(age/.22-1,3)+1.2*Math.pow(age/.22-1,2)):1;
+  cx.save();cx.translate(x,y);cx.scale(pop,pop);cx.rotate(kind==='bad'?-.05:kind==='ko'?-.04:0);
+  cx.font='800 '+size+'px Rubik,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.lineJoin='round';
+  cx.lineWidth=size*.3;cx.strokeStyle='#000';cx.strokeText(t,size*.06,size*.09);
+  cx.lineWidth=size*.24;cx.strokeStyle=kind==='bad'?'#2a0004':'#1a0a00';cx.strokeText(t,0,0);
+  cx.lineWidth=size*.1;cx.strokeStyle=kind==='bad'?'#fff':'#fff6c8';cx.strokeText(t,0,0);
+  const g=cx.createLinearGradient(0,-size*.5,0,size*.5);g.addColorStop(0,pal[0]);g.addColorStop(.45,pal[1]);g.addColorStop(1,pal[2]);
+  cx.fillStyle=g;cx.fillText(t,0,0);
+  cx.restore();
+}
+function fitSize(t,want,maxW){cx.font='800 '+want+'px Rubik,sans-serif';const w=cx.measureText(t).width*1.12;return w>maxW?Math.floor(want*maxW/w):want}
+function drawFight(){
+  const sh=G.shake>0?G.shake*10:0,ox=sh?(Math.random()-.5)*sh:0,oy=sh?(Math.random()-.5)*sh:0;
+  cx.save();cx.translate(ox,oy);
+  if(IMG.fon)drawCover(IMG.fon);else{cx.fillStyle='#4a6a8a';cx.fillRect(0,0,W,H)}
+  drawCrab();
+  const R=crabRect();
+  for(const f of G.flashes){const k=f.t/.26,s=(.75+k*.7)*f.r*Math.min(W,H)*.13;cx.globalAlpha=1-k;star(R.x+R.w*f.x,R.y+R.h*f.y,s,'#fff',8);star(R.x+R.w*f.x,R.y+R.h*f.y,s*.55,'#ffd24a',8);cx.globalAlpha=1}
+  cx.restore();
+  // подсказка уклона во время замаха
+  if(G.mode==='windup'&&!G.end){
+    const dir=G.side===1?1:-1,lb=R.y+R.h*LEG,ze=IN.src==='demo'?H-92:H-14,y=(lb+ze)/2,on=(G.mt*3.2)%1<.62;
+    if(on){
+      const fs=fitSize('УКЛОН',Math.round(Math.min(W*.14,(ze-lb)*.7)),W*.58),tx=W/2-dir*W*.13;
+      juicy('УКЛОН',tx,y,fs,'go',.3);
+      // блочная стрелка
+      const ax=W/2+dir*W*.27,L=fs*1.5,hh=fs*.9,sh=fs*.34;
+      cx.save();cx.translate(ax,y);cx.scale(dir,1);cx.beginPath();
+      cx.moveTo(-L/2,-sh/2);cx.lineTo(L*.05,-sh/2);cx.lineTo(L*.05,-hh/2);cx.lineTo(L/2,0);cx.lineTo(L*.05,hh/2);cx.lineTo(L*.05,sh/2);cx.lineTo(-L/2,sh/2);cx.closePath();
+      cx.lineJoin='round';cx.lineWidth=fs*.22;cx.strokeStyle='#000';cx.stroke();cx.lineWidth=fs*.09;cx.strokeStyle='#fff6c8';cx.stroke();
+      const g=cx.createLinearGradient(0,-hh/2,0,hh/2);g.addColorStop(0,'#fff');g.addColorStop(.45,'#ffe62e');g.addColorStop(1,'#ff7a00');cx.fillStyle=g;cx.fill();cx.restore();
+    }
+  }
+  // удар по игроку: царапины и красная вспышка
+  if(G.scratch>0){cx.save();cx.globalAlpha=G.scratch;cx.strokeStyle='#fff';cx.lineCap='round';for(let i=0;i<3;i++){cx.lineWidth=W*.018;cx.beginPath();const d=G.side;const x0=W/2-d*W*.38,y0=H*.28+i*H*.07;cx.moveTo(x0,y0);cx.lineTo(x0+d*W*.76,y0+H*.16);cx.stroke()}cx.restore()}
+  if(G.hurt>0){const g=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.7);g.addColorStop(0,'rgba(255,0,0,0)');g.addColorStop(1,'rgba(220,0,0,'+(.65*G.hurt)+')');cx.fillStyle=g;cx.fillRect(0,0,W,H)}
+  drawHUD();
+  if(G.msgT>0&&G.msg){
+    const ko=G.msgK==='ko',want=Math.round(W*(ko?.2:.135)),fs=fitSize(G.msg,want,W*.94);
+    const y=ko?R.y+R.h*.62:R.y+R.h*.8-Math.max(0,G.msgAge-.25)*18;
+    cx.save();cx.globalAlpha=Math.min(1,G.msgT*3);
+    if(ko){for(let i=0;i<14;i++){const a2=i/14*Math.PI*2+G.t*.8,r1=fs*.7,r2=fs*(1.9+.15*Math.sin(G.t*6+i));cx.beginPath();cx.moveTo(W/2+Math.cos(a2-.08)*r1,y+Math.sin(a2-.08)*r1);cx.lineTo(W/2+Math.cos(a2)*r2,y+Math.sin(a2)*r2);cx.lineTo(W/2+Math.cos(a2+.08)*r1,y+Math.sin(a2+.08)*r1);cx.fillStyle=i%2?'rgba(255,220,60,.75)':'rgba(255,255,255,.7)';cx.fill()}}
+    const shk=G.msgK==='bad'&&G.msgAge<.35?(Math.random()-.5)*fs*.12:0;
+    juicy(G.msg,W/2+shk,y,fs,G.msgK,G.msgAge);cx.restore();
+  }
+  if(IN.src==='cam'&&IN.lostT>.4&&!G.end){cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(0,H*.42,W,70);cx.fillStyle='#fff';cx.font='800 22px Rubik,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('Не вижу тебя — встань в кадр',W/2,H*.42+35);cx.textAlign='left'}
+}
+function drawIdleBg(){if(IMG.fon)drawCover(IMG.fon);else{cx.fillStyle='#1b2a3a';cx.fillRect(0,0,W,H)}
+  if(IMG.stoika&&MODE==='start'){const R=crabRect();cx.drawImage(IMG.stoika,R.x,R.y,R.w,R.h)}
+  cx.fillStyle='rgba(10,15,30,.35)';cx.fillRect(0,0,W,H)}
+
+/* ---------- цикл ---------- */
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  detect(now);
+  if(MODE==='calib'){calibStep(dt);cw.className='wbig'+(IN.pose?' ok':'')}
+  if(MODE==='fight'){adaptBase(dt);stepFight(dt);if(IN.src==='cam')cw.className='wsmall'+(IN.pose?' ok':'')}
+  if(MODE==='fight')drawFight();else drawIdleBg();
+  requestAnimationFrame(loop);
+}
+imgP.then(()=>requestAnimationFrame(loop));
+
+/* ---------- кнопки ---------- */
+$('bCam').onclick=()=>{startCam()};
+function startDemo(){audioOn();keepAwake();IN.src='demo';stopCam();imgP.then(startFight)}
+$('bDemo').onclick=startDemo;$('bErrDemo').onclick=startDemo;
+$('bRetry').onclick=()=>{startCam()};
+$('bAgain').onclick=()=>{if(IN.src==='cam'&&stream){startFight()}else if(IN.src==='cam'){startCam()}else startDemo()};
+$('bMenu').onclick=()=>{stopCam();MODE='start';show('start')};
+function demoDodge(d){IN.dOff=d;IN.dT=1.3}
+$('dL').addEventListener('pointerdown',e=>{e.stopPropagation();demoDodge(-1)});
+$('dR').addEventListener('pointerdown',e=>{e.stopPropagation();demoDodge(1)});
+cv.addEventListener('pointerdown',e=>{if(MODE!=='fight'||IN.src!=='demo')return;audioOn();onPunch(e.clientX<W/2?0:1,0)});
+window.__game={get G(){return G},get MODE(){return MODE},IN,onPunch,demoDodge,CFG};
+</script>
+</body>
+</html>

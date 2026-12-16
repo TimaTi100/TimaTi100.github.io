@@ -82,7 +82,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 
 <div id="hud" class="scr hide"><button id="hMus" class="hide">♪</button><div class="tb hide" id="tb"><button id="dL">←</button><button id="dJ" class="mid">Прыжок</button><button id="dR">→</button></div></div>
 
-<div id="res" class="scr hide"><div class="card"><p id="rt"></p><p id="rs"></p><button class="big" id="bAgain">Ещё раз</button><button class="link" id="bMenu">В начало</button></div></div>
+<div id="res" class="scr hide"><div class="card"><p id="rt"></p><p id="rs"></p><button class="big hide" id="bNext">Дальше: бой с крабом</button><button class="big" id="bAgain">Ещё раз</button><button class="link" id="bMenu">В начало</button></div></div>
 
 <div id="err" class="scr hide"><div class="card"><p id="et"></p><button class="big" id="bRetry">Попробовать снова</button><button class="link" id="bErrDemo">Играть без камеры</button></div></div>
 
@@ -377,8 +377,8 @@ function hit(t){G.hits++;G.stumble=CFG.stumble;G.shake=1;G.hurt=1;G.v=0;snd('cra
 function finish(){
   MODE='res';show('res');cw.className='off';
   const used=CFG.time-G.time,mm=Math.floor(used/60),ss=Math.floor(used%60);
-  if(G.end==='win'){$('rt').textContent='Добежал до корабля!';$('rs').innerHTML='Время: <b>'+mm+':'+String(ss).padStart(2,'0')+'</b><br>Прыжков: <b>'+G.jumps+'</b><br>Столкновений: <b>'+G.hits+'</b><br>Дальше — краб у корабля.';$('bAgain').textContent='Ещё раз'}
-  else{const left=Math.max(0,Math.round(CFG.len-G.dist));$('rt').textContent='Время вышло';$('rs').innerHTML='До корабля оставалось <b>'+left+' м</b>.<br>'+(G.dist>=CHECK?'Следующая попытка начнётся с середины пути.':'Совет: беги чаще и поднимай колени выше.');$('bAgain').textContent=G.dist>=CHECK?'Ещё раз (с середины)':'Ещё раз'}
+  if(G.end==='win'){$('rt').textContent='Добежал до корабля!';$('rs').innerHTML='Время: <b>'+mm+':'+String(ss).padStart(2,'0')+'</b><br>Прыжков: <b>'+G.jumps+'</b><br>Столкновений: <b>'+G.hits+'</b><br>Из двери корабля выходит краб…';$('bAgain').textContent='Пробежать ещё раз';$('bAgain').className='link';$('bNext').classList.remove('hide')}
+  else{const left=Math.max(0,Math.round(CFG.len-G.dist));$('rt').textContent='Время вышло';$('rs').innerHTML='До корабля оставалось <b>'+left+' м</b>.<br>'+(G.dist>=CHECK?'Следующая попытка начнётся с середины пути.':'Совет: беги чаще и поднимай колени выше.');$('bAgain').textContent=G.dist>=CHECK?'Ещё раз (с середины)':'Ещё раз';$('bAgain').className='big';$('bNext').classList.add('hide')}
 }
 
 /* ---------- отрисовка мира ---------- */
@@ -614,6 +614,7 @@ $('bAgain').onclick=()=>{const from=G&&G.end==='time'&&G.dist>=CHECK?CHECK:0;
   if(IN.src==='cam'&&stream){IN.steps=[];startRun(from)}else if(IN.src==='cam'){startCam()}else startDemo(from)};
 $('bMenu').onclick=()=>{stopCam();musStop();MODE='start';G=null;show('start')};
 $('bMus').onclick=e=>{e.preventDefault();musToggle()};
+$('bNext').onclick=()=>{stopCam();location.href='../krab/'};
 $('hMus').addEventListener('pointerdown',e=>{e.stopPropagation();musToggle()});
 function demoLane(d){if(!G)return;G.started=true;const L=clamp(G.lane+d,-1,1);IN.lane=L;onLane(L)}
 function demoJump(){if(!G)return;G.started=true;IN.jumpT=now_();onJump()}
