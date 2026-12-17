@@ -64,15 +64,17 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="gw" class="off"></canvas><canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v10</div>
+<div id="ver">бег · прототип v11</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
   <div><h1>Бег к кораблю</h1><p class="sub">Корабль рухнул в конце улицы. Беги туда, пока не стало поздно.</p></div>
   <div class="sp"></div>
   <div class="card">
-    <p class="rules">🏃 <b>Беги на месте</b>, поднимая колени на выбранную высоту. Чем чаще шаги, тем быстрее бег.<br>↔️ Машина или дерево на пути — <b>шагни влево или вправо</b>.<br>⬆️ Бревно — <b>подпрыгни на месте</b>, вверх, не вперёд.<br>⏱ На дорогу 90 секунд.<br>📱 Поставь телефон вертикально на уровне пояса и отойди на 2 метра. Убери всё, обо что можно споткнуться.</p>
-    <div class="lv"><button class="lvb" id="lv1">Лёгкий<small>лёгкий бег на месте</small></button><button class="lvb" id="lv2">Сложный<small>колени высоко</small></button></div>
+    <p class="rules" id="ruA">🙌 <b>Маши руками</b> попеременно, как при беге. Чем чаще машешь, тем быстрее бег.<br>↔️ Машина или дерево на пути — <b>наклонись влево или вправо</b>.<br>⬆️ Бревно — <b>подними обе руки вверх</b>.<br>⏱ На дорогу 90 секунд.<br>📱 Поставь телефон вертикально на уровне груди и отойди примерно на метр: нужны голова, плечи и руки.</p>
+    <p class="rules" id="ruL">🏃 <b>Беги на месте</b>, легко, как трусцой. Чем чаще шаги, тем быстрее бег.<br>↔️ Машина или дерево на пути — <b>шагни влево или вправо</b>.<br>⬆️ Бревно — <b>подпрыгни на месте</b>, вверх, не вперёд.<br>⏱ На дорогу 90 секунд.<br>📱 Поставь телефон вертикально на уровне пояса и отойди на 2 метра. Убери всё, обо что можно споткнуться.</p>
+    <div class="lv"><button class="lvb" id="cLegs">Ноги<small>бег на месте</small></button><button class="lvb" id="cArms">Руки<small>махать руками</small></button></div>
+    <div class="lv" id="lvRow"><button class="lvb" id="lv1">Лёгкий<small>лёгкий бег на месте</small></button><button class="lvb" id="lv2">Сложный<small>колени высоко</small></button></div>
     <button class="pill hide" id="bMus">🎵 Музыка: вкл</button>
     <button class="big" id="bCam">Поехали</button>
     <button class="link" id="bDemo">Попробовать без камеры (кнопками)</button>
@@ -220,13 +222,15 @@ vid.addEventListener('loadedmetadata',()=>{if(vid.videoWidth)cw.style.aspectRati
 function drawPv(now){
   const w=pv.width,h=pv.height,lm=IN.lm;pc.clearRect(0,0,w,h);if(!lm)return;now=now||now_();
   pc.strokeStyle='rgba(255,255,255,.85)';pc.lineWidth=4;pc.beginPath();
-  for(const [a,b] of[[11,12],[11,23],[12,24],[23,24],[23,25],[24,26],[25,27],[26,28]]){if(!lm[a]||!lm[b])continue;pc.moveTo(lm[a].x*w,lm[a].y*h);pc.lineTo(lm[b].x*w,lm[b].y*h)}
+  for(const [a,b] of[[11,12],[11,23],[12,24],[23,24],[23,25],[24,26],[25,27],[26,28],[11,13],[13,15],[12,14],[14,16]]){if(!lm[a]||!lm[b])continue;pc.moveTo(lm[a].x*w,lm[a].y*h);pc.lineTo(lm[b].x*w,lm[b].y*h)}
   pc.stroke();
   for(const [i,c] of[[0,'#ffd24a'],[25,'#5fd35a'],[26,'#5fd35a'],[27,'#5fd35a'],[28,'#5fd35a']]){if(!lm[i])continue;
-    const fl=i>=25&&i<=28?now-IN.fx.st[(i-25)%2]<280:false,ok=i===0||(i<27?IN.full:IN.feet);
+    const fl=CTRL==='legs'&&i>=25&&i<=28?now-IN.fx.st[(i-25)%2]<280:false,ok=i===0||(i<27?IN.full:IN.feet);
     pc.fillStyle=fl?'#fff14a':ok?c:'#ff4b4b';pc.beginPath();pc.arc(lm[i].x*w,lm[i].y*h,fl?(i>26?16:20):i>26?7:9,0,7);pc.fill()}
+  if(CTRL==='arms')for(const i of[15,16]){if(!lm[i])continue;const fl=now-IN.fx.st[i-15]<280;pc.fillStyle=fl?'#fff14a':IN.full?'#5fd35a':'#ff4b4b';pc.beginPath();pc.arc(lm[i].x*w,lm[i].y*h,fl?20:10,0,7);pc.fill()}
   const sh=lm[11]&&lm[12]?{x:(lm[11].x+lm[12].x)/2*w,y:(lm[11].y+lm[12].y)/2*h}:null;
   if(sh&&now-IN.fx.j<450){pc.fillStyle='#fff14a';pc.beginPath();pc.moveTo(sh.x,sh.y-110);pc.lineTo(sh.x-38,sh.y-60);pc.lineTo(sh.x+38,sh.y-60);pc.fill()}
+  if(sh&&IN.duck){pc.fillStyle='#fff14a';pc.beginPath();pc.moveTo(sh.x,sh.y+120);pc.lineTo(sh.x-38,sh.y+70);pc.lineTo(sh.x+38,sh.y+70);pc.fill()}
   if(sh&&now-IN.fx.ln<450){const dx=IN.cx>IN.baseX?1:-1;pc.fillStyle='#fff14a';pc.beginPath();pc.moveTo(sh.x+dx*110,sh.y+40);pc.lineTo(sh.x+dx*60,sh.y+2);pc.lineTo(sh.x+dx*60,sh.y+78);pc.fill()}
 }
 
@@ -242,8 +246,8 @@ const vis=(p,t)=>p&&(p.visibility===undefined||p.visibility>t);
 const inF=p=>vis(p,.5)&&p.x>0&&p.x<1&&p.y>0&&p.y<1;
 const DET={thr:.07,thrH:.4,ma:150,iv0:.15,iv1:1.2,J:.12,Jhip:.3,Jh2:.08,symK:.2,symA:.25,symT:.2,win:1000,laneOut:.5,laneIn:.28};
 const IN={src:'cam',pose:false,full:false,feet:false,lm:null,flip:false,baseX:0,T:0,kd0:0,ad0:0,kc:0,ac:0,s0:0,sv:0,sm:null,mab:[],sd:0,shi:0,slo:0,thr:DET.thr,lastSide:-1,streak:0,nz:[],noise:0,
-  hist:[],symT:0,jarm:true,jumpT:-99,fh:0,hr:0,off:0,lane:0,cad:0,lastStep:0,steps:[],lostT:0,pk:0,lastT:0,cx:0,fx:{st:[-9,-9],j:-9,ln:-9},log:[],ev:[],det:0};
-const LOGI=[0,11,12,23,24,25,26,27,28];
+  hist:[],symT:0,dh:[],duck:false,upT:0,hx:null,wy:null,jarm:true,jumpT:-99,fh:0,hr:0,off:0,lane:0,cad:0,lastStep:0,steps:[],lostT:0,pk:0,lastT:0,cx:0,fx:{st:[-9,-9],j:-9,ln:-9,d:-9},log:[],ev:[],det:0};
+const LOGI=[0,11,12,13,14,15,16,23,24,25,26,27,28];
 function logLm(now,lm){
   const row=[Math.round(now)];if(lm)for(const i of LOGI){const p=lm[i];row.push(+p.x.toFixed(3),+p.y.toFixed(3),+(p.visibility??1).toFixed(2))}
   IN.log.push(row);if(IN.log.length>7000)IN.log.splice(0,1000);
@@ -259,7 +263,9 @@ function detect(now){
   IN.pose=!!(lm&&inF(lm[11])&&inF(lm[12])&&vis(lm[23],.5)&&vis(lm[24],.5));
   IN.full=!!(IN.pose&&inF(lm[23])&&inF(lm[24])&&inF(lm[25])&&inF(lm[26]));
   IN.feet=!!(IN.full&&inF(lm[27])&&inF(lm[28]));
-  logLm(now,lm);drawPv(now);
+  logLm(now,lm);
+  if(CTRL==='arms'){detectArms(now,lm);drawPv(now);return}
+  drawPv(now);
   const dt=IN.lastT?clamp((now-IN.lastT)/1000,.005,.25):1/30;IN.lastT=now;
   if(!IN.pose){IN.symT=0;return}
   const vw=vid.videoWidth||4,vh=vid.videoHeight||3,X=i=>lm[i].x*vw,Y=i=>lm[i].y*vh;
@@ -281,13 +287,8 @@ function detect(now){
     let sm=0;for(const q of IN.mab)sm+=q[1];sm/=IN.mab.length;
     if(IN.sm===null){IN.s0=sm;IN.sd=0;IN.shi=IN.slo=0}IN.sm=sm;
     IN.s0+=(sm-IN.s0)*Math.min(1,dt/(Math.abs(IN.sv)<.08?1.5:6));IN.sv=sm-IN.s0;
-    const sw=swing(IN.sv,IN.thr);if(sw)onStep(now,sw>0?0:1);
+    const sw=swingDet(IN.sv,IN.thr);if(sw)onStep(now,sw>0?0:1);
   }else{IN.sm=null;IN.mab=[]}
-  function swing(v,thr){                                       // качнулось на порог в обратную сторону — шаг
-    if(IN.sd>=0){if(v>IN.shi)IN.shi=v;else if(IN.shi-v>thr){IN.swingA=IN.shi-v;IN.sd=-1;IN.slo=v;return -1}}
-    if(IN.sd<=0){if(v<IN.slo)IN.slo=v;else if(v-IN.slo>thr){IN.swingA=v-IN.slo;IN.sd=1;IN.shi=v;return 1}}
-    return 0;
-  }
   // прыжок: обе ступни выше своей самой низкой точки за секунду, и ноги вместе (на бегу ноги всегда врозь)
   const low=IN.feet?Math.max(Y(27),Y(28)):NaN;
   IN.hist.push([now,low,hy]);while(IN.hist.length&&now-IN.hist[0][0]>DET.win)IN.hist.shift();
@@ -308,6 +309,11 @@ function detect(now){
   else{if(o<-DET.laneOut)L=-1;else if(o<DET.laneIn)L=0}
   if(L!==IN.lane){IN.lane=L;IN.fx.ln=now;logEv(now,'lane',L);onLane(L)}
 }
+function swingDet(v,thr){                                      // качнулось на порог в обратную сторону — шаг
+  if(IN.sd>=0){if(v>IN.shi)IN.shi=v;else if(IN.shi-v>thr){IN.swingA=IN.shi-v;IN.sd=-1;IN.slo=v;return -1}}
+  if(IN.sd<=0){if(v<IN.slo)IN.slo=v;else if(v-IN.slo>thr){IN.swingA=v-IN.slo;IN.sd=1;IN.shi=v;return 1}}
+  return 0;
+}
 function adaptBase(){}
 const now_=()=>performance.now();
 function cadence(){return IN.cad}
@@ -318,15 +324,19 @@ function cadDecay(dt){const gap=(now_()-IN.lastStep)/1000,lim=Math.max(.5,1.6/Ma
 // Порог шага подбирается под игрока: выше, чем «дрожание» ног, когда он стоит, и ниже, чем его лёгкий бег.
 const LEVELS={1:{name:'лёгкий',k:.5,lo:.06,hi:.18,txt:'Легко, трусцой, как обычно бегают на месте. Колени высоко поднимать не нужно'},2:{name:'сложный',k:.45,lo:.25,hi:.6,txt:'Поднимай колени высоко, почти до пояса'}};
 let LEVEL=1;try{LEVEL=+localStorage.getItem('beg_lvl')||1}catch(e){}
+let CTRL='legs';try{CTRL=localStorage.getItem('beg_ctrl')==='arms'?'arms':'legs'}catch(e){}
+function setCtrl(c){CTRL=c;try{localStorage.setItem('beg_ctrl',c)}catch(e){}$('cLegs').classList.toggle('on',c==='legs');$('cArms').classList.toggle('on',c==='arms');
+  $('lvRow').classList.toggle('hide',c==='arms');$('ruA').classList.toggle('hide',c!=='arms');$('ruL').classList.toggle('hide',c==='arms')}
 function setLevel(l){LEVEL=l;try{localStorage.setItem('beg_lvl',l)}catch(e){}$('lv1').classList.toggle('on',l===1);$('lv2').classList.toggle('on',l===2)}
 const CT=[['Встань в кадр целиком','Отойди от телефона метра на два. В кадре нужны голова и ноги до ступней. Постой спокойно'],['Шагни влево','Так я пойму, где лево и где право'],['Вернись на место','Встань туда, где стоял сначала'],['Побеги на месте',''],['Готово!','Беги к кораблю!']];
 let C=null;
 function beginCalib(){MODE='calib';show('calib');cw.className='wbig';C={k:0,t:0,n:0,ax:0,hold:0,nz:[],pk:[],cur:0,cs:{d:0,h:0,l:0}};IN.flip=false;IN.lane=0;IN.baseX=0;IN.streak=0;
-  IN.thr=LEVEL===1?DET.thr:DET.thrH;logEv(now_(),'calib',LEVEL);calibUI()}
-function calibUI(){$('c1').textContent=CT[C.k][0];$('c2').textContent=CT[C.k][1]||LEVELS[LEVEL].txt;$('hint').classList.add('hide');document.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i<=Math.min(C.k,4)))}
+  IN.thr=CTRL==='arms'?ARM.lo:LEVEL===1?DET.thr:DET.thrH;IN.dh=[];IN.duck=false;IN.hx=null;IN.T=0;IN.sm=null;IN.mab=[];logEv(now_(),'calib',CTRL,LEVEL);calibUI()}
+function calibUI(){const ct=CTRL==='arms'?CTA:CT;$('c1').textContent=ct[C.k][0];$('c2').textContent=ct[C.k][1]||LEVELS[LEVEL].txt;$('hint').classList.add('hide');document.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i<=Math.min(C.k,4)))}
 function cnext(){C.k++;C.t=0;C.hold=0;calibUI();snd('tick')}
 function hint(t){$('hint').textContent=t;$('hint').classList.remove('hide')}
 function calibStep(dt){
+  if(CTRL==='arms')return calibStepArms(dt);
   C.t+=dt;
   if(C.k===0){
     // стоит спокойно: запоминаем середину и то, насколько «дрожат» ноги без бега
@@ -353,6 +363,95 @@ function calibStep(dt){
       IN.thr=Math.min(t,L.hi);IN.sd=0;IN.shi=IN.slo=IN.sv;
       logEv(now_(),'thr',+IN.thr.toFixed(3),+IN.noise.toFixed(3),C.pk.map(v=>+v.toFixed(2)).join('/'));cnext();return}
     if(C.t>7&&C.pk.length<3)hint(LEVEL===1?'Беги на месте: переставляй ноги, отрывай ступни от пола':'Поднимай колени выше, по очереди');
+  }else if(C.t>1.1){startRun()}
+}
+
+/* ---------- режим «Руки» ----------
+   Бег — махи руками попеременно, как у бегуна: одна кисть вверх, другая вниз, в ритме.
+   Махи одной рукой (жесты, почесать нос) бегом не считаются: на каждом качании обе кисти должны идти навстречу друг другу.
+   Прыжок — обе руки вверх: кисти выше головы (или ушли за верх кадра) и оба локтя выше плеч.
+   В сторону — наклон корпуса (сдвиг головы). Присесть — по-настоящему присесть: плечи резко ниже обычного.
+   Всё меряем в ширинах плеч: игрок стоит близко, примерно в метре от телефона. */
+const ARM={lo:.25,hi:.8,k:.5,up:.25,laneOut:.55,laneIn:.3,duckIn:.9,duckOut:.5,win:2500};
+function detectArms(now,lm){
+  const dt=IN.lastT?clamp((now-IN.lastT)/1000,.005,.25):1/30;IN.lastT=now;
+  IN.pose=!!(lm&&vis(lm[0],.5)&&inF(lm[11])&&inF(lm[12]));
+  IN.full=!!(IN.pose&&vis(lm[13],.4)&&vis(lm[14],.4));
+  IN.feet=IN.full;
+  if(!IN.pose){IN.sm=null;IN.mab=[];IN.upT=0;return}
+  const vw=vid.videoWidth||4,vh=vid.videoHeight||3,X=i=>lm[i].x*vw,Y=i=>lm[i].y*vh;
+  const swp=Math.hypot(X(11)-X(12),Y(11)-Y(12));if(swp<4)return;
+  IN.T=IN.T?IN.T+(clamp(swp,IN.T*.8,IN.T*1.25)-IN.T)*Math.min(1,dt*3):swp;const U=IN.T;
+  const sy=(Y(11)+Y(12))/2,ny=Y(0);
+  // бег: разница высоты кистей (кисти не видно — локтей)
+  if(IN.full){
+    const wv=vis(lm[15],.05)&&vis(lm[16],.05);
+    const raw=wv?(Y(16)-Y(15))/U:1.5*(Y(14)-Y(13))/U;          // > 0 — левая рука выше
+    IN.mab.push([now,raw]);while(IN.mab.length>1&&now-IN.mab[0][0]>DET.ma)IN.mab.shift();
+    let sm=0;for(const q of IN.mab)sm+=q[1];sm/=IN.mab.length;
+    if(IN.sm===null){IN.s0=sm;IN.sd=0;IN.shi=IN.slo=0;IN.wy=null}IN.sm=sm;
+    IN.s0+=(sm-IN.s0)*Math.min(1,dt/(Math.abs(IN.sv)<.15?1.5:6));IN.sv=sm-IN.s0;
+    const wy=wv?[Y(15),Y(16)]:[Y(13),Y(14)];if(!IN.wy)IN.wy=wy;
+    const sw=swingDet(IN.sv,IN.thr);
+    if(sw){
+      const dL=wy[0]-IN.wy[0],dR=wy[1]-IN.wy[1];IN.wy=wy;
+      const aL=Math.abs(dL),aR=Math.abs(dR),both=dL*dR<0&&Math.min(aL,aR)>Math.max(aL,aR)*.15&&Math.min(aL,aR)/U>IN.thr*.1;  // обе руки шли навстречу
+      if(both)onStep(now,sw>0?0:1);else{IN.streak=0;logEv(now,'one',+IN.sv.toFixed(2),+(dL/U).toFixed(2),+(dR/U).toFixed(2))}
+    }
+  }else{IN.sm=null;IN.mab=[]}
+  // прыжок: обе руки вверх
+  const upI=(w,e)=>(Y(w)<ny-ARM.up*U||lm[w].y<.03)&&Y(e)<sy;
+  const upL=upI(15,13),upR=upI(16,14);
+  IN.upT=upL&&upR?IN.upT+dt:0;
+  if(IN.jarm&&IN.upT>.08&&now-IN.jumpT>600){IN.jarm=false;IN.jumpT=now;IN.fx.j=now;logEv(now,'jump');onJump()}
+  else if(!IN.jarm&&!upL&&!upR)IN.jarm=true;
+  // наклон: сдвиг головы относительно обычного положения
+  IN.hx=(IN.hx==null?X(0):IN.hx+(X(0)-IN.hx)*Math.min(1,dt*7));
+  const cx=IN.hx,S=IN.flip?1:-1;IN.cx=cx;if(!IN.baseX)IN.baseX=cx;
+  IN.off=S*(cx-IN.baseX)/U;
+  if(MODE==='run'&&IN.lane===0&&Math.abs(IN.off)<.2)IN.baseX+=(cx-IN.baseX)*Math.min(1,dt/4);
+  const o=IN.off;let L=IN.lane;
+  if(L===0){if(o<-ARM.laneOut)L=-1;else if(o>ARM.laneOut)L=1}
+  else if(L===-1){if(o>ARM.laneOut)L=1;else if(o>-ARM.laneIn)L=0}
+  else{if(o<-ARM.laneOut)L=-1;else if(o<ARM.laneIn)L=0}
+  if(L!==IN.lane){IN.lane=L;IN.fx.ln=now;logEv(now,'lane',L);onLane(L)}
+  // присед: плечи ниже самого высокого положения за 2.5 с
+  IN.dh.push([now,sy]);while(IN.dh.length&&now-IN.dh[0][0]>ARM.win)IN.dh.shift();
+  let top=1e9;for(const q of IN.dh)if(q[1]<top)top=q[1];
+  const drop=(sy-top)/U;IN.drop=drop;
+  IN.dkT=drop>ARM.duckIn&&IN.upT===0?(IN.dkT||0)+dt:0;
+  if(!IN.duck&&IN.dkT>.1){IN.duck=true;IN.fx.d=now;logEv(now,'duck')}
+  else if(IN.duck&&drop<ARM.duckOut)IN.duck=false;
+}
+// калибровка для рук
+const CTA=[['Встань перед телефоном','Отойди примерно на метр: в кадре нужны голова, плечи и руки. Опусти руки и постой спокойно'],['Наклонись влево','Так я пойму, где лево и где право'],['Выпрямись','Встань ровно, как в начале'],['Помаши руками, как при беге','Левая вверх, правая вниз, и наоборот'],['Подними обе руки вверх','Так ты будешь прыгать через брёвна'],['Готово!','Беги к кораблю!']];
+function calibStepArms(dt){
+  C.t+=dt;
+  if(C.k===0){
+    if(IN.full){C.ax+=IN.cx;C.n++;if(C.n>8)C.nz.push(Math.abs(IN.sv))}else{C.ax=0;C.n=0;C.nz=[]}
+    if(C.n>=60){IN.baseX=C.ax/C.n;IN.lane=0;const z=C.nz.slice().sort((a,b)=>a-b);IN.noise=z.length?z[Math.floor(z.length*.95)]:0;cnext()}
+    else if(C.t>5)hint(IN.pose?'Не вижу руки. Отойди чуть дальше или поставь телефон на уровень груди':'Не вижу тебя. Нужен свет, телефон на уровне груди');
+  }else if(C.k===1){
+    if(IN.pose&&Math.abs(IN.off)>ARM.laneOut){C.hold+=dt;if(C.hold>.2){if(IN.off>0)IN.flip=true;IN.lane=-1;cnext()}}else C.hold=0;
+    if(C.t>7)hint('Наклони корпус влево, как будто уворачиваешься');
+  }else if(C.k===2){
+    if(IN.pose&&Math.abs(IN.off)<ARM.laneIn){C.hold+=dt;if(C.hold>.3){IN.lane=0;cnext()}}else C.hold=0;
+  }else if(C.k===3){
+    const g=Math.max(.15,IN.noise*3),v=IN.sv,cs=C.cs;
+    if(!IN.full){if(C.t>5)hint('Не вижу руки. Отойди чуть дальше');return}
+    if(cs.d>=0){if(v>cs.h)cs.h=v;else if(cs.h-v>g){C.pk.push(cs.h-v);cs.d=-1;cs.l=v}}
+    if(cs.d<=0){if(v<cs.l)cs.l=v;else if(v-cs.l>g){C.pk.push(v-cs.l);cs.d=1;cs.h=v}}
+    if(C.pk.length>=8&&C.t>3||C.t>20){
+      const m=C.pk.length>=3?C.pk.slice().sort((a,b)=>a-b)[Math.floor(C.pk.length*.75)]:0;
+      let t=Math.max(ARM.lo,IN.noise*4);
+      if(m&&t>m*ARM.k)t=Math.max(m*ARM.k,IN.noise*3,.15);
+      IN.thr=Math.min(t,ARM.hi);IN.sd=0;IN.shi=IN.slo=IN.sv;
+      logEv(now_(),'thr',+IN.thr.toFixed(3),+IN.noise.toFixed(3),C.pk.map(v=>+v.toFixed(2)).join('/'));cnext();return}
+    if(C.t>7&&C.pk.length<3)hint('Маши сильнее: кулак от пояса до подбородка');
+  }else if(C.k===4){
+    if(IN.upT>.08){cnext();snd('good');return}
+    if(C.t>6)hint('Обе руки над головой, как будто сдаёшься');
+    if(C.t>25)cnext();
   }else if(C.t>1.1){startRun()}
 }
 
@@ -403,7 +502,8 @@ function stepRun(dt){
   G.t+=dt;G.msgT-=dt;G.msgAge+=dt;G.shake=Math.max(0,G.shake-dt*2.5);G.hurt=Math.max(0,G.hurt-dt*1.8);
   if(G.end){G.endT+=dt;G.v*=Math.pow(.2,dt);G.dist+=G.v*dt;if(G.endT>2.6)finish();return}
   // камера на месте?
-  const lost=IN.src==='cam'&&(!IN.pose||!IN.full);
+  const lost=IN.src==='cam'&&(CTRL==='arms'?!IN.pose:(!IN.pose||!IN.full));
+  G.duckA=(G.duckA||0)+(((IN.src==='cam'&&CTRL==='arms'&&IN.duck)?1:0)-(G.duckA||0))*Math.min(1,dt*10);
   IN.lostT=lost?IN.lostT+dt:0;
   // темп бега -> скорость
   if(IN.src==='cam')cadDecay(dt);
@@ -691,7 +791,7 @@ function drawWorld(){
   const jumpH=G&&G.jt>=0?1.15*Math.sin(Math.PI*Math.min(1,G.jt/.7)):0;
   const amp=G?Math.min(1,G.v/5):0;
   const bob=G?-.055*amp*Math.cos(2*G.ph):0;
-  EYEc=CFG.eye+jumpH+bob;
+  EYEc=CFG.eye+jumpH+bob-(G?(G.duckA||0)*1.1:0);
   CAMR=G?Math.min(1,G.v/5)*.06*Math.sin(G.ph):0;
   const sp=decor(dist,dist+140);
   if(G)for(const o of G.ob){if(o.done&&o.z-dist<1.2)continue;
@@ -740,10 +840,10 @@ function drawHints(){
   const Z=hintZone(),blink=(G.t*3.2)%1<.62;
   let text=null,dirs=[],sub=null;
   if(G.tut){
-    if(G.tut.type==='jump'){text='ПРЫГАЙ!';dirs=['u'];sub=IN.src==='demo'?'Нажми «Прыжок»':'Подпрыгни на месте, вверх'}
-    else{text='В СТОРОНУ!';dirs=['l','r'];sub=IN.src==='demo'?'Нажми ← или →':'Шагни влево или вправо'}
-  }else if(!G.started){text='БЕГИ НА МЕСТЕ!';sub=IN.src==='demo'?'Нажми любую кнопку':'Поднимай колени'}
-  else if(G.idleT>1.6){text='БЕГИ!';sub='Поднимай колени чаще'}
+    if(G.tut.type==='jump'){text='ПРЫГАЙ!';dirs=['u'];sub=IN.src==='demo'?'Нажми «Прыжок»':IN.src==='cam'&&CTRL==='arms'?'Подними обе руки вверх':'Подпрыгни на месте, вверх'}
+    else{text='В СТОРОНУ!';dirs=['l','r'];sub=IN.src==='demo'?'Нажми ← или →':IN.src==='cam'&&CTRL==='arms'?'Наклонись влево или вправо':'Шагни влево или вправо'}
+  }else if(!G.started){text=IN.src==='cam'&&CTRL==='arms'?'МАШИ РУКАМИ!':'БЕГИ НА МЕСТЕ!';sub=IN.src==='demo'?'Нажми любую кнопку':IN.src==='cam'&&CTRL==='arms'?'Как при беге: левая, правая':'Беги легко, переставляй ноги'}
+  else if(G.idleT>1.6){text='БЕГИ!';sub=IN.src==='cam'&&CTRL==='arms'?'Маши руками чаще':'Переставляй ноги чаще'}
   else{
     const o=nextObst();
     if(o&&o.z-G.dist<24&&o.z-G.dist>1){
@@ -797,8 +897,8 @@ function drawRun(){
     const shk=G.msgK==='bad'&&G.msgAge<.35?(Math.random()-.5)*fs*.12:0;
     juicy(G.msg,W/2+shk,y,fs,G.msgK,G.msgAge);cx.restore();
   }
-  if(IN.src==='cam'&&!G.end&&IN.lostT<=.5&&IN.full&&!IN.feet){IN.nfT=(IN.nfT||0)+1/60;if(IN.nfT>1.2)plate('Не вижу ступни — отойди чуть дальше',H*.5,Math.round(clamp(W*.045,15,20)))}else IN.nfT=0;
-  if(IN.src==='cam'&&IN.lostT>.5&&!G.end){plate(IN.pose?'Не вижу колени — отойди дальше':'Не вижу тебя — встань в кадр',H*.5,Math.round(clamp(W*.05,16,22)))}
+  if(IN.src==='cam'&&CTRL==='legs'&&!G.end&&IN.lostT<=.5&&IN.full&&!IN.feet){IN.nfT=(IN.nfT||0)+1/60;if(IN.nfT>1.2)plate('Не вижу ступни — отойди чуть дальше',H*.5,Math.round(clamp(W*.045,15,20)))}else IN.nfT=0;
+  if(IN.src==='cam'&&IN.lostT>.5&&!G.end){plate(CTRL==='arms'?'Не вижу тебя — встань перед телефоном':IN.pose?'Не вижу колени — отойди дальше':'Не вижу тебя — встань в кадр',H*.5,Math.round(clamp(W*.05,16,22)))}
 }
 function drawFinish(a,zoom){const im=IMG.finish;if(!im)return;const s=Math.max(W/im.width,H/im.height)*zoom,w=im.width*s,h=im.height*s;cx.globalAlpha=a;cx.drawImage(im,(W-w)/2,(H-h)*.5,w,h);cx.globalAlpha=1}
 let WON=false;
@@ -823,7 +923,7 @@ imgP.then(()=>requestAnimationFrame(loop));
 /* ---------- кнопки ---------- */
 $('bCam').onclick=()=>{startCam()};
 function startDemo(from){audioOn();keepAwake();musStart();IN.src='demo';IN.lane=0;stopCam();imgP.then(()=>startRun(from))}
-setLevel(LEVEL);$('lv1').onclick=()=>setLevel(1);$('lv2').onclick=()=>setLevel(2);
+setLevel(LEVEL);$('lv1').onclick=()=>setLevel(1);$('lv2').onclick=()=>setLevel(2);setCtrl(CTRL);$('cLegs').onclick=()=>setCtrl('legs');$('cArms').onclick=()=>setCtrl('arms');
 $('bDemo').onclick=()=>startDemo();$('bErrDemo').onclick=()=>startDemo();
 $('bRetry').onclick=()=>{startCam()};
 $('bAgain').onclick=()=>{const from=G&&G.end==='time'&&G.dist>=CHECK?CHECK:0;
@@ -832,7 +932,7 @@ $('bMenu').onclick=()=>{stopCam();musStop();MODE='start';G=null;show('start')};
 $('bMus').onclick=e=>{e.preventDefault();musToggle()};
 // запись движений: по ней можно точно подстроить распознавание под конкретного игрока и телефон
 $('bLog').onclick=async()=>{
-  const d={v:'beg v10',ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
+  const d={v:'beg v11',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
     res:G?{dist:+G.dist.toFixed(1),hits:G.hits,jumps:G.jumps,end:G.end}:null};
   const txt=JSON.stringify(d),name='beg_dvizheniya_'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.txt';
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}
