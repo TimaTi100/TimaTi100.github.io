@@ -64,14 +64,14 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="gw" class="off"></canvas><canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v11</div>
+<div id="ver">бег · прототип v12</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
   <div><h1>Бег к кораблю</h1><p class="sub">Корабль рухнул в конце улицы. Беги туда, пока не стало поздно.</p></div>
   <div class="sp"></div>
   <div class="card">
-    <p class="rules" id="ruA">🙌 <b>Маши руками</b> попеременно, как при беге. Чем чаще машешь, тем быстрее бег.<br>↔️ Машина или дерево на пути — <b>наклонись влево или вправо</b>.<br>⬆️ Бревно — <b>подними обе руки вверх</b>.<br>⏱ На дорогу 90 секунд.<br>📱 Поставь телефон вертикально на уровне груди и отойди примерно на метр: нужны голова, плечи и руки.</p>
+    <p class="rules" id="ruA">🙌 <b>Маши руками</b> попеременно, как при беге. Чем чаще машешь, тем быстрее бег.<br>↔️ Машина или дерево на пути — <b>наклонись влево или вправо</b>.<br>⬆️ Бревно — <b>подними обе руки вверх</b>.<br>⬇️ Знак низко над дорогой — <b>присядь</b>.<br>⏱ На дорогу 90 секунд.<br>📱 Поставь телефон вертикально на уровне груди и отойди примерно на метр: нужны голова, плечи и руки.</p>
     <p class="rules" id="ruL">🏃 <b>Беги на месте</b>, легко, как трусцой. Чем чаще шаги, тем быстрее бег.<br>↔️ Машина или дерево на пути — <b>шагни влево или вправо</b>.<br>⬆️ Бревно — <b>подпрыгни на месте</b>, вверх, не вперёд.<br>⏱ На дорогу 90 секунд.<br>📱 Поставь телефон вертикально на уровне пояса и отойди на 2 метра. Убери всё, обо что можно споткнуться.</p>
     <div class="lv"><button class="lvb" id="cLegs">Ноги<small>бег на месте</small></button><button class="lvb" id="cArms">Руки<small>махать руками</small></button></div>
     <div class="lv" id="lvRow"><button class="lvb" id="lv1">Лёгкий<small>лёгкий бег на месте</small></button><button class="lvb" id="lv2">Сложный<small>колени высоко</small></button></div>
@@ -120,8 +120,8 @@ const CHECK=165;
 
 /* ---------- картинки ---------- */
 const META={fon:{w:1080,h:778,hor:769.9},korabl:{w:2048,h:1080,ax:.4965,ay:.962},doroga:{w:3184,h:2496,center:1590},
-  topol:{ax:.509},fonar:{ax:.849},brevno:{ax:.5},derevo:{ax:.5},mashina1:{ax:.5},mashina2:{ax:.5},mashina3:{ax:.5},mashina4:{ax:.5}};
-const IMG={};const NAMES=['fon','korabl','finish','doroga','dom0','dom1','dom2','dom3','topol','fonar','brevno','derevo','mashina1','mashina2','mashina3','mashina4'];
+  topol:{ax:.509},fonar:{ax:.849},brevno:{ax:.5},derevo:{ax:.5},mashina1:{ax:.5},mashina2:{ax:.5},mashina3:{ax:.5},mashina4:{ax:.5},znak:{ax:.5}};
+const IMG={};const NAMES=['fon','korabl','finish','doroga','dom0','dom1','dom2','dom3','topol','fonar','brevno','derevo','mashina1','mashina2','mashina3','mashina4','znak'];
 const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=4'}))).then(()=>{if(!(GLW.init&&GLW.init()))buildMips()});
 const MIP={};
 function buildMips(){
@@ -420,7 +420,7 @@ function detectArms(now,lm){
   let top=1e9;for(const q of IN.dh)if(q[1]<top)top=q[1];
   const drop=(sy-top)/U;IN.drop=drop;
   IN.dkT=drop>ARM.duckIn&&IN.upT===0?(IN.dkT||0)+dt:0;
-  if(!IN.duck&&IN.dkT>.1){IN.duck=true;IN.fx.d=now;logEv(now,'duck')}
+  if(!IN.duck&&IN.dkT>.1){IN.duck=true;IN.fx.d=now;logEv(now,'duck');onDuck()}
   else if(IN.duck&&drop<ARM.duckOut)IN.duck=false;
 }
 // калибровка для рук
@@ -457,7 +457,15 @@ function calibStepArms(dt){
 
 /* ---------- бег ---------- */
 let G=null;
-function mkObst(){return OBST.map(o=>Object.assign({},o,{done:false,cleared:false,warned:false}))}
+// в режиме «Руки» добавляются упавшие дорожные знаки, под которыми надо присесть
+const DUCKS=[{z:117,t:'duck',tut:'duck'},{z:207,t:'duck'},{z:274,t:'duck'}];
+function mkObst(){const L=IN.src==='cam'&&CTRL==='arms'?OBST.concat(DUCKS).sort((a,b)=>a.z-b.z):OBST;return L.map(o=>Object.assign({},o,{done:false,cleared:false,warned:false}))}
+function onDuck(){
+  if(MODE!=='run'||!G||G.end)return;
+  if(G.tut&&G.tut.type==='duck'){const o=G.tut.o;o.cleared=true;o.pend=true;G.tut=null;G.started=true;say('ОТЛИЧНО!','good');snd('good');return}
+  // знак впереди близко: присед засчитан, камера пройдёт под ним
+  for(const o of G.ob)if(!o.done&&!o.cleared&&o.t==='duck'){if(o.z-G.dist<G.v*CFG.jumpWin+3.5){o.cleared=true;o.pend=true}break}
+}
 function startRun(from){
   audioOn();WON=false;IN.cad=0;IN.streak=0;IN.lastSide=-1;
   const d0=from||0;
@@ -503,7 +511,7 @@ function stepRun(dt){
   if(G.end){G.endT+=dt;G.v*=Math.pow(.2,dt);G.dist+=G.v*dt;if(G.endT>2.6)finish();return}
   // камера на месте?
   const lost=IN.src==='cam'&&(CTRL==='arms'?!IN.pose:(!IN.pose||!IN.full));
-  G.duckA=(G.duckA||0)+(((IN.src==='cam'&&CTRL==='arms'&&IN.duck)?1:0)-(G.duckA||0))*Math.min(1,dt*10);
+  G.duckF=Math.max(0,(G.duckF||0)-dt);G.duckA=(G.duckA||0)+((((IN.src==='cam'&&CTRL==='arms'&&IN.duck)||G.duckF>0)?1:0)-(G.duckA||0))*Math.min(1,dt*10);
   IN.lostT=lost?IN.lostT+dt:0;
   // темп бега -> скорость
   if(IN.src==='cam')cadDecay(dt);
@@ -529,16 +537,19 @@ function stepRun(dt){
   for(const o of G.ob){
     if(o.done)continue;const rz=o.z-G.dist;
     if(o.tut&&!o.cleared&&!G.tut){
-      const stopAt=o.tut==='jump'?9:12;
+      const stopAt=o.tut==='side'?12:9;
       if(rz<stopAt+G.v*.6){G.tut={type:o.tut,o};snd('warn')}
     }
-    if(!o.tut&&!o.warned&&rz<24){o.warned=true;if(o.t==='log'||o.lane===G.lane)snd('warn')}
-    if(o.pend&&rz<3.4){o.pend=false;hop()}
+    if(!o.tut&&!o.warned&&rz<24){o.warned=true;if(o.t==='log'||o.t==='duck'||o.lane===G.lane)snd('warn')}
+    if(o.pend&&rz<3.4){o.pend=false;if(o.t==='duck')G.duckF=.9;else hop()}
     if(rz<=.6){
       o.done=true;
       if(o.t==='log'){
         if(o.cleared){G.passed++;if(!o.tut){say('ПРЫЖОК!','good');snd('good')}}
         else hit('СПОТКНУЛСЯ!');
+      }else if(o.t==='duck'){
+        if(o.cleared||IN.duck||G.duckA>.5){G.passed++;if(!o.tut){say('ПРИГНУЛСЯ!','good');snd('good')}}
+        else hit('УДАРИЛСЯ!');
       }else{
         if(o.lane===G.lane)hit('ВРЕЗАЛСЯ!');else{G.passed++}
       }
@@ -645,7 +656,7 @@ function decor(d0,d1){
   return out;
 }
 function drawSprite(s,dist,camX){
-  const im=IMG[s.img];if(!im)return;const rz=s.z-dist;if(rz<1.2||rz>140)return;
+  const im=IMG[s.img];if(!im)return;const rz=s.z-dist;if(rz<(s.near||1.2)||rz>140)return;
   let hpx,wpx;
   if(s.w){wpx=s.w*F/rz;hpx=wpx*im.height/im.width}else{hpx=s.h*F/rz;wpx=hpx*im.width/im.height}
   const sx=CX+(s.x-camX)*F/rz,sy=HOR+EYEc*F/rz;
@@ -653,7 +664,7 @@ function drawSprite(s,dist,camX){
   const ax=(META[s.img]&&META[s.img].ax)||.5,axx=s.flip?1-ax:ax;
   const a=rz>100?clamp((140-rz)/40,0,1):1;cx.globalAlpha=a;
   // тень
-  cx.fillStyle='rgba(15,15,20,.42)';cx.beginPath();cx.ellipse(sx,sy,Math.max(4,(s.img==='fonar'?.5*F/rz:wpx*.52)),Math.max(2,(s.img==='fonar'?.12:.16)*F/rz*(s.w?Math.min(1.5,s.w*.5):1.4)),0,0,Math.PI*2);cx.fill();
+  if(!s.ns){cx.fillStyle='rgba(15,15,20,.42)';cx.beginPath();cx.ellipse(sx,sy,Math.max(4,(s.img==='fonar'?.5*F/rz:wpx*.52)),Math.max(2,(s.img==='fonar'?.12:.16)*F/rz*(s.w?Math.min(1.5,s.w*.5):1.4)),0,0,Math.PI*2);cx.fill()}
   if(s.flip){cx.save();cx.translate(sx,0);cx.scale(-1,1);cx.drawImage(im,-(1-axx)*wpx,sy-hpx,wpx,hpx);cx.restore()}
   else cx.drawImage(im,sx-axx*wpx,sy-hpx,wpx,hpx);
   cx.globalAlpha=1;
@@ -758,12 +769,12 @@ const GLW=(function(){
     }
     // тополя, фонари, препятствия (уже отсортированы от дальних к ближним)
     for(const s of sp){
-      const t=TX[s.img],im=IMG[s.img];if(!t||!im)continue;const rz=s.z-dist;if(rz<1.2||rz>140)continue;
+      const t=TX[s.img],im=IMG[s.img];if(!t||!im)continue;const rz=s.z-dist;if(rz<(s.near||1.2)||rz>140)continue;
       let hpx,wpx;if(s.w){wpx=s.w*F/rz;hpx=wpx*im.height/im.width}else{hpx=s.h*F/rz;wpx=hpx*im.width/im.height}
       const sx=CX+(s.x-camX)*F/rz,sy=HOR+E*F/rz;if(sx+wpx<-50||sx-wpx>W+50)continue;
       const ax=(META[s.img]&&META[s.img].ax)||.5,axx=s.flip?1-ax:ax,a=rz>100?clamp((140-rz)/40,0,1):1;
       const rx=Math.max(4,s.img==='fonar'?.5*F/rz:wpx*.52),ry=Math.max(2,(s.img==='fonar'?.12:.16)*F/rz*(s.w?Math.min(1.5,s.w*.5):1.4)),sa=.42*a;
-      rect2(TX.ell,sx-rx,sy-ry,rx*2,ry*2,[15/255*sa,15/255*sa,20/255*sa,sa],0,0,1,1);
+      if(!s.ns)rect2(TX.ell,sx-rx,sy-ry,rx*2,ry*2,[15/255*sa,15/255*sa,20/255*sa,sa],0,0,1,1);
       const x0=sx-axx*wpx;
       if(s.flip)rect2(t,x0,sy-hpx,wpx,hpx,pa(a),1,0,0,1);else rect2(t,x0,sy-hpx,wpx,hpx,pa(a),0,0,1,1);
     }
@@ -791,11 +802,12 @@ function drawWorld(){
   const jumpH=G&&G.jt>=0?1.15*Math.sin(Math.PI*Math.min(1,G.jt/.7)):0;
   const amp=G?Math.min(1,G.v/5):0;
   const bob=G?-.055*amp*Math.cos(2*G.ph):0;
-  EYEc=CFG.eye+jumpH+bob-(G?(G.duckA||0)*1.1:0);
+  EYEc=CFG.eye+jumpH+bob-(G?(G.duckA||0)*1.3:0);
   CAMR=G?Math.min(1,G.v/5)*.06*Math.sin(G.ph):0;
   const sp=decor(dist,dist+140);
   if(G)for(const o of G.ob){if(o.done&&o.z-dist<1.2)continue;
     if(o.t==='log')sp.push({img:'brevno',x:0,z:o.z,w:6.0});
+    else if(o.t==='duck')sp.push({img:'znak',x:0,z:o.z,w:9.35,ns:true,near:.65});
     else sp.push({img:o.img,x:o.lane*CFG.lane,z:o.z,w:o.w});}
   sp.sort((a,b)=>b.z-a.z);
   if(GLW.ok&&GLW.ready&&GLW.frame(dist,camX,sp)){
@@ -827,7 +839,7 @@ function juicy(t,x,y,size,kind,age){
 }
 function fitSize(t,want,maxW){cx.font='800 '+want+'px Rubik,sans-serif';const w=cx.measureText(t).width*1.12;return w>maxW?Math.floor(want*maxW/w):want}
 function arrow(x,y,fs,dir){
-  const L=fs*1.5,hh=fs*.9,sh=fs*.34;cx.save();cx.translate(x,y);cx.rotate(dir==='u'?-Math.PI/2:dir==='l'?Math.PI:0);cx.beginPath();
+  const L=fs*1.5,hh=fs*.9,sh=fs*.34;cx.save();cx.translate(x,y);cx.rotate(dir==='u'?-Math.PI/2:dir==='d'?Math.PI/2:dir==='l'?Math.PI:0);cx.beginPath();
   cx.moveTo(-L/2,-sh/2);cx.lineTo(L*.05,-sh/2);cx.lineTo(L*.05,-hh/2);cx.lineTo(L/2,0);cx.lineTo(L*.05,hh/2);cx.lineTo(L*.05,sh/2);cx.lineTo(-L/2,sh/2);cx.closePath();
   cx.lineJoin='round';cx.lineWidth=fs*.22;cx.strokeStyle='#000';cx.stroke();cx.lineWidth=fs*.09;cx.strokeStyle='#fff6c8';cx.stroke();
   const g=cx.createLinearGradient(-hh/2,-hh/2,hh/2,hh/2);g.addColorStop(0,'#fff');g.addColorStop(.45,'#ffe62e');g.addColorStop(1,'#ff7a00');cx.fillStyle=g;cx.fill();cx.restore();
@@ -841,6 +853,7 @@ function drawHints(){
   let text=null,dirs=[],sub=null;
   if(G.tut){
     if(G.tut.type==='jump'){text='ПРЫГАЙ!';dirs=['u'];sub=IN.src==='demo'?'Нажми «Прыжок»':IN.src==='cam'&&CTRL==='arms'?'Подними обе руки вверх':'Подпрыгни на месте, вверх'}
+    else if(G.tut.type==='duck'){text='ПРИСЯДЬ!';dirs=['d'];sub='Присядь по-настоящему, как будто прячешься'}
     else{text='В СТОРОНУ!';dirs=['l','r'];sub=IN.src==='demo'?'Нажми ← или →':IN.src==='cam'&&CTRL==='arms'?'Наклонись влево или вправо':'Шагни влево или вправо'}
   }else if(!G.started){text=IN.src==='cam'&&CTRL==='arms'?'МАШИ РУКАМИ!':'БЕГИ НА МЕСТЕ!';sub=IN.src==='demo'?'Нажми любую кнопку':IN.src==='cam'&&CTRL==='arms'?'Как при беге: левая, правая':'Беги легко, переставляй ноги'}
   else if(G.idleT>1.6){text='БЕГИ!';sub=IN.src==='cam'&&CTRL==='arms'?'Маши руками чаще':'Переставляй ноги чаще'}
@@ -848,13 +861,14 @@ function drawHints(){
     const o=nextObst();
     if(o&&o.z-G.dist<24&&o.z-G.dist>1){
       if(o.t==='log'){text='ПРЫГАЙ!';dirs=['u']}
+      else if(o.t==='duck'){text='ПРИСЯДЬ!';dirs=['d']}
       else if(o.lane===G.lane){text='В СТОРОНУ!';dirs=G.lane===0?['l','r']:G.lane<0?['r']:['l']}
     }
   }
   if(!text)return;
   const fs=fitSize(text,Math.round(W*.13),W*.8);
   if(blink||G.tut){
-    if(dirs.length===1&&dirs[0]==='u'){arrow(W/2,Z.y-fs*1.35,fs*.9,'u');juicy(text,W/2,Z.y,fs,'go',.3)}
+    if(dirs.length===1&&(dirs[0]==='u'||dirs[0]==='d')){arrow(W/2,Z.y-fs*1.35,fs*.9,dirs[0]);juicy(text,W/2,Z.y,fs,'go',.3)}
     else if(dirs.length===2){juicy(text,W/2,Z.y,fs,'go',.3);arrow(W*.2,Z.y-fs*1.3,fs*.75,'l');arrow(W*.8,Z.y-fs*1.3,fs*.75,'r')}
     else if(dirs.length===1){juicy(text,W/2,Z.y,fs,'go',.3);arrow(W/2+(dirs[0]==='l'?-1:1)*W*.22,Z.y-fs*1.3,fs*.8,dirs[0])}
     else juicy(text,W/2,Z.y,fs,'go',.3);
@@ -932,7 +946,7 @@ $('bMenu').onclick=()=>{stopCam();musStop();MODE='start';G=null;show('start')};
 $('bMus').onclick=e=>{e.preventDefault();musToggle()};
 // запись движений: по ней можно точно подстроить распознавание под конкретного игрока и телефон
 $('bLog').onclick=async()=>{
-  const d={v:'beg v11',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
+  const d={v:'beg v12',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
     res:G?{dist:+G.dist.toFixed(1),hits:G.hits,jumps:G.jumps,end:G.end}:null};
   const txt=JSON.stringify(d),name='beg_dvizheniya_'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.txt';
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}
