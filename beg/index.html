@@ -14,6 +14,7 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#1b2230;color:var(--ink);font-family:Rubik,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 #g{position:fixed;inset:0;width:100%;height:100%;display:block}
+#gw{position:fixed;left:0;top:0;width:100%;height:100%;display:block;transform-origin:0 0}#gw.off{display:none}
 .scr{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 14px);pointer-events:none;z-index:4}
 .scr>*{pointer-events:auto}
 .hide{display:none!important}
@@ -61,9 +62,9 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 </style>
 </head>
 <body>
-<canvas id="g"></canvas>
+<canvas id="gw" class="off"></canvas><canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v6</div>
+<div id="ver">бег · прототип v7</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
@@ -119,7 +120,7 @@ const CHECK=165;
 const META={fon:{w:1080,h:778,hor:769.9},korabl:{w:2048,h:1080,ax:.4965,ay:.962},doroga:{w:3184,h:2496,center:1590},
   topol:{ax:.509},fonar:{ax:.849},brevno:{ax:.5},derevo:{ax:.5},mashina1:{ax:.5},mashina2:{ax:.5},mashina3:{ax:.5},mashina4:{ax:.5}};
 const IMG={};const NAMES=['fon','korabl','finish','doroga','dom0','dom1','dom2','dom3','topol','fonar','brevno','derevo','mashina1','mashina2','mashina3','mashina4'];
-const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=4'}))).then(buildMips);
+const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=4'}))).then(()=>{if(!(GLW.init&&GLW.init()))buildMips()});
 const MIP={};
 function buildMips(){
   for(const n of['doroga','dom0','dom1','dom2','dom3']){
@@ -504,6 +505,133 @@ function drawSprite(s,dist,camX){
   else cx.drawImage(im,sx-axx*wpx,sy-hpx,wpx,hpx);
   cx.globalAlpha=1;
 }
+/* ---------- WebGL: дорога и стены домов в настоящей перспективе ----------
+   Видеочип сам натягивает картинку на дорогу и стены с мипмапами и анизотропной
+   фильтрацией: без полос и «лесенки». Если WebGL нет — старая отрисовка полосами. */
+const GLW=(function(){
+  const R={ok:false,ready:false,cv:$('gw'),m:''};
+  if(/[?&]gl=0/.test(location.search))return R;
+  const opt={alpha:false,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:/[?&]rec=1/.test(location.search),powerPreference:'high-performance'};
+  let gl=null,v2=false;
+  try{gl=R.cv.getContext('webgl2',opt);v2=!!gl;if(!gl)gl=R.cv.getContext('webgl',opt)||R.cv.getContext('experimental-webgl',opt)}catch(e){}
+  if(!gl)return R;
+  const HP='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n';
+  const VS3='attribute vec3 aP;attribute vec2 aT;uniform vec4 uPr;varying vec2 vT;varying float vZ;varying float vPy;'+
+    'void main(){float z=aP.z;gl_Position=vec4(uPr.z*z+uPr.x*aP.x,uPr.w*z+uPr.y*aP.y,z*1.0004-0.40008,z);vT=aT;vZ=z;vPy=0.0;}';
+  const VS2='attribute vec3 aP;attribute vec2 aT;uniform vec2 uSz;varying vec2 vT;varying float vZ;varying float vPy;'+
+    'void main(){gl_Position=vec4(aP.x/uSz.x*2.0-1.0,1.0-aP.y/uSz.y*2.0,0.0,1.0);vT=aT;vZ=0.0;vPy=aP.y;}';
+  const FS=HP+'uniform sampler2D uTex;uniform vec4 uCol;uniform vec2 uFade;uniform vec2 uDk;varying vec2 vT;varying float vZ;varying float vPy;'+
+    'void main(){vec4 c=texture2D(uTex,vT)*uCol;c*=clamp((uFade.y-vZ)/(uFade.y-uFade.x),0.0,1.0);'+
+    'if(vPy>uDk.y)c.rgb=c.rgb*(1.0-uDk.x)+vec3(.047,.055,.094)*uDk.x*c.a;gl_FragColor=c;}';
+  function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o}
+  function prog(vs,fs){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));
+    gl.bindAttribLocation(p,0,'aP');gl.bindAttribLocation(p,1,'aT');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+    const u={};for(const n of['uPr','uSz','uTex','uCol','uFade','uDk'])u[n]=gl.getUniformLocation(p,n);return{p,u}}
+  let P3,P2;try{P3=prog(VS3,FS);P2=prog(VS2,FS)}catch(e){console.warn('GL',e);return R}
+  const AN=gl.getExtension('EXT_texture_filter_anisotropic')||gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic')||gl.getExtension('MOZ_EXT_texture_filter_anisotropic');
+  const ANMAX=AN?Math.min(8,gl.getParameter(AN.MAX_TEXTURE_MAX_ANISOTROPY_EXT)||1):1;
+  const MAXT=gl.getParameter(gl.MAX_TEXTURE_SIZE)||2048;
+  const TX={};
+  function upload(src,repeatV,aniso){
+    let w=src.width,h=src.height;const pot=n=>{let p=1;while(p*1.5<n)p*=2;return p};
+    let tw=w,th=h;if(!v2){tw=pot(w);th=pot(h)}const s=Math.min(1,MAXT/Math.max(tw,th));tw=Math.max(1,Math.round(tw*s));th=Math.max(1,Math.round(th*s));
+    if(tw!==w||th!==h){const c=document.createElement('canvas');c.width=tw;c.height=th;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(src,0,0,tw,th);src=c}
+    const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,repeatV?gl.REPEAT:gl.CLAMP_TO_EDGE);
+    if(AN&&aniso)gl.texParameterf(gl.TEXTURE_2D,AN.TEXTURE_MAX_ANISOTROPY_EXT,ANMAX);
+    return t;
+  }
+  R.init=function(){
+    try{
+      for(const n of NAMES){if(n==='finish'||!IMG[n])continue;TX[n]=upload(IMG[n],n==='doroga',n==='doroga'||n.startsWith('dom'))}
+      const w=document.createElement('canvas');w.width=w.height=4;const wg=w.getContext('2d');wg.fillStyle='#fff';wg.fillRect(0,0,4,4);TX.white=upload(w,false,false);
+      const e=document.createElement('canvas');e.width=128;e.height=64;const eg=e.getContext('2d');eg.fillStyle='#fff';eg.beginPath();eg.ellipse(64,32,62,30,0,0,Math.PI*2);eg.fill();TX.ell=upload(e,false,false);
+      if(gl.getError()!==gl.NO_ERROR&&gl.isContextLost())return false;
+      R.ok=R.ready=true;R.cv.classList.remove('off');return true;
+    }catch(e){console.warn('GL init',e);R.ok=false;return false}
+  };
+  R.cv.addEventListener('webglcontextlost',e=>{e.preventDefault();if(R.ok){R.ok=false;R.cv.classList.add('off');buildMips()}});
+  const BUF=gl.createBuffer();let V=new Float32Array(5*6*256),nv=0;const DL=[];
+  function quad(p,t,col,fade,dk,a,b,c,d){ // a..d: [x,y,z,u,v], обход a-b-c-d
+    if(!t)return;if((nv+6)*5>V.length){const n=new Float32Array(V.length*2);n.set(V);V=n}
+    const o=nv;for(const q of[a,b,c,a,c,d]){V.set(q,nv*5);nv++}
+    DL.push({p,t,col,fade,dk,o,n:6});
+  }
+  const NOF=[1e5,1e5+1],NOD=[0,1e9];
+  function rect2(t,x,y,w,h,col,u0,v0,u1,v1,dk){quad(P2,t,col,NOF,dk||NOD,[x,y,0,u0,v0],[x+w,y,0,u1,v0],[x+w,y+h,0,u1,v1],[x,y+h,0,u0,v1])}
+  const pa=a=>[a,a,a,a];
+  R.frame=function(dist,camX,sp){
+    const cw=Math.round(W*DPR),ch=Math.round(H*DPR);if(R.cv.width!==cw||R.cv.height!==ch){R.cv.width=cw;R.cv.height=ch}
+    nv=0;DL.length=0;const E=EYEc;
+    // небо
+    if(TX.fon){const p=G?clamp(G.dist/CFG.len,0,1):0,zf=1+.08*p,s=Math.max(W/META.fon.w,(HOR+2)/META.fon.hor)*zf;
+      rect2(TX.fon,W/2-META.fon.w/2*s,HOR-META.fon.hor*s,META.fon.w*s,META.fon.h*s,pa(1),0,0,1,1)}
+    // газон до горизонта и дорога
+    rect2(TX.white,0,HOR,W,H-HOR,[.29,.275,.204,1],0,0,1,1);
+    if(TX.doroga){const D=META.doroga,PXM=194,xl=-D.center/PXM-camX,xr=(D.w-D.center)/PXM-camX,y=-E,zn=.3,zf=300,k=PXM/D.h;
+      let b=-dist*k;b-=Math.floor(b);
+      quad(P3,TX.doroga,pa(1),NOF,NOD,[xl,y,zf,0,b-zf*k],[xr,y,zf,1,b-zf*k],[xr,y,zn,1,b-zn*k],[xl,y,zn,0,b-zn*k])}
+    // корабль
+    if(TX.korabl){const M=META.korabl,zp=Math.max(25,SHIP.z0-dist),S=SHIP.start*W*SHIP.z0/zp,Hs=S*M.h/M.w,sx=CX-camX*F/zp,base=HOR+E*F/zp;
+      rect2(TX.korabl,sx-M.ax*S,base-M.ay*Hs,S,Hs,pa(1),0,0,1,1)}
+    // ближние торцы домов (плоскость поперёк улицы — рисуется как обычный прямоугольник)
+    for(const side of[1,-1]){
+      const XW=side>0?8.0:-7.6,SQ=side>0?WSEQ.r:WSEQ.l,list=[];
+      const k0=Math.floor((dist-20)/SQ.total);
+      for(let k=k0;k<=k0+Math.ceil(190/SQ.total)+1;k++)for(const q of SQ.segs){const z=k*SQ.total+q.z0-dist;if(z>2&&z<170)list.push({z,q})}
+      list.sort((a,b)=>b.z-a.z);
+      for(const {z,q} of list){
+        const Wd=WALLS[q.i],t=TX['dom'+q.i];if(!t)continue;
+        const WALLH=Wd.h/Wd.pxm,xa=CX+(XW-camX)*F/z,xb=CX+(XW+side*BDEPTH-camX)*F/z;
+        const top=HOR-(WALLH-E)*F/z,bot=HOR+E*F/z,x0=Math.min(xa,xb),ww=Math.abs(xb-xa);
+        if(x0>W||x0+ww<0)continue;
+        const a=z>130?clamp((170-z)/40,0,1):1,roof=HOR-(Wd.hr-E)*F/z;
+        rect2(t,x0,top,ww,bot-top,pa(a),0,0,BDEPTH*Wd.pxm/Wd.w,1,[.42,roof]);
+      }
+    }
+    // фасады вдоль улицы: каждая стена — одна плоскость в перспективе
+    for(const side of[1,-1]){
+      const XW=side>0?8.0:-7.6,SQ=side>0?WSEQ.r:WSEQ.l,x=XW-camX;
+      const k0=Math.floor((dist-5)/SQ.total);
+      for(let k=k0;k<=k0+Math.ceil(180/SQ.total)+1;k++)for(const q of SQ.segs){
+        const zs=k*SQ.total+q.z0-dist,ze=zs+q.len;if(ze<.3||zs>172)continue;
+        const Wd=WALLS[q.i],t=TX['dom'+q.i];if(!t)continue;
+        const za=Math.max(zs,.3),zb=Math.min(ze,172),U=z=>{const off=(z-zs)/q.len;return side>0?1-off:off};
+        const yt=Wd.h/Wd.pxm-E,yb=-E,ua=U(za),ub=U(zb);
+        quad(P3,t,pa(1),[130,170],NOD,[x,yt,zb,ub,0],[x,yt,za,ua,0],[x,yb,za,ua,1],[x,yb,zb,ub,1]);
+      }
+    }
+    // тополя, фонари, препятствия (уже отсортированы от дальних к ближним)
+    for(const s of sp){
+      const t=TX[s.img],im=IMG[s.img];if(!t||!im)continue;const rz=s.z-dist;if(rz<1.2||rz>140)continue;
+      let hpx,wpx;if(s.w){wpx=s.w*F/rz;hpx=wpx*im.height/im.width}else{hpx=s.h*F/rz;wpx=hpx*im.width/im.height}
+      const sx=CX+(s.x-camX)*F/rz,sy=HOR+E*F/rz;if(sx+wpx<-50||sx-wpx>W+50)continue;
+      const ax=(META[s.img]&&META[s.img].ax)||.5,axx=s.flip?1-ax:ax,a=rz>100?clamp((140-rz)/40,0,1):1;
+      const rx=Math.max(4,s.img==='fonar'?.5*F/rz:wpx*.52),ry=Math.max(2,(s.img==='fonar'?.12:.16)*F/rz*(s.w?Math.min(1.5,s.w*.5):1.4)),sa=.42*a;
+      rect2(TX.ell,sx-rx,sy-ry,rx*2,ry*2,[15/255*sa,15/255*sa,20/255*sa,sa],0,0,1,1);
+      const x0=sx-axx*wpx;
+      if(s.flip)rect2(t,x0,sy-hpx,wpx,hpx,pa(a),1,0,0,1);else rect2(t,x0,sy-hpx,wpx,hpx,pa(a),0,0,1,1);
+    }
+    // вывод
+    gl.viewport(0,0,cw,ch);gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.clearColor(42/255,45/255,54/255,1);gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindBuffer(gl.ARRAY_BUFFER,BUF);gl.bufferData(gl.ARRAY_BUFFER,V.subarray(0,nv*5),gl.STREAM_DRAW);
+    gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(1,2,gl.FLOAT,false,20,12);
+    gl.activeTexture(gl.TEXTURE0);let cur=null;
+    for(const d of DL){
+      if(d.p!==cur){cur=d.p;gl.useProgram(cur.p);gl.uniform1i(cur.u.uTex,0);
+        if(cur===P3)gl.uniform4f(cur.u.uPr,2*F/W,2*F/H,2*CX/W-1,1-2*HOR/H);else gl.uniform2f(cur.u.uSz,W,H)}
+      gl.bindTexture(gl.TEXTURE_2D,d.t);gl.uniform4fv(cur.u.uCol,d.col);gl.uniform2fv(cur.u.uFade,d.fade);gl.uniform2fv(cur.u.uDk,d.dk);
+      gl.drawArrays(gl.TRIANGLES,d.o,d.n);
+    }
+    return true;
+  };
+  return R;
+})();
+
 let CAMR=0;
 function drawWorld(){
   const dist=G?G.dist:0,camX=G?G.camX+(G?Math.min(1,G.v/5)*.06*Math.sin(G.ph):0):0;
@@ -512,13 +640,21 @@ function drawWorld(){
   const bob=G?-.055*amp*Math.cos(2*G.ph):0;
   EYEc=CFG.eye+jumpH+bob;
   CAMR=G?Math.min(1,G.v/5)*.06*Math.sin(G.ph):0;
-  drawBg();drawRoad(dist,camX);drawShip(dist,camX);drawEnds(dist,camX);drawWalls(dist,camX);
   const sp=decor(dist,dist+140);
   if(G)for(const o of G.ob){if(o.done&&o.z-dist<1.2)continue;
     if(o.t==='log')sp.push({img:'brevno',x:0,z:o.z,w:6.0});
     else sp.push({img:o.img,x:o.lane*CFG.lane,z:o.z,w:o.w});}
   sp.sort((a,b)=>b.z-a.z);
-  for(const s of sp)drawSprite(s,dist,camX);
+  if(GLW.ok&&GLW.ready&&GLW.frame(dist,camX,sp)){
+    // слой WebGL лежит под холстом с надписями; тряску и наклон камеры повторяем CSS-трансформом
+    const m=cx.getTransform(),k=1/DPR,t='matrix('+[m.a*k,m.b*k,m.c*k,m.d*k,m.e*k,m.f*k].map(v=>+v.toFixed(5)).join(',')+')';
+    if(t!==GLW.m){GLW.m=t;GLW.cv.style.transform=t}
+  }
+  else{
+    if(!MIP.doroga)buildMips();
+    drawBg();drawRoad(dist,camX);drawShip(dist,camX);drawEnds(dist,camX);drawWalls(dist,camX);
+    for(const s of sp)drawSprite(s,dist,camX);
+  }
   // дымка у горизонта
   const g=cx.createLinearGradient(0,HOR-70,0,HOR+110);g.addColorStop(0,'rgba(80,84,92,0)');g.addColorStop(.4,'rgba(80,84,92,.3)');g.addColorStop(1,'rgba(80,84,92,0)');
   cx.fillStyle=g;cx.fillRect(0,HOR-70,W,180);
@@ -620,10 +756,11 @@ function drawIdle(){
 let last=performance.now(),FT=16;
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;
-  if(!LITE&&MODE==='run'&&FT>27&&G&&G.t>3){LITE=true;resize()}
+  if(!LITE&&!GLW.ok&&MODE==='run'&&FT>27&&G&&G.t>3){LITE=true;resize()}
   detect(now);
   if(MODE==='calib'){calibStep(dt);cw.className='wbig'+(IN.full?' ok':'')}
   if(MODE==='run'){adaptBase(dt);stepRun(dt);if(IN.src==='cam')cw.className='wsmall'+(IN.full?' ok':'')}
+  if(GLW.ok){cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.restore()}
   if(MODE==='run')drawRun();else drawIdle();
   requestAnimationFrame(loop);
 }
@@ -644,6 +781,9 @@ $('hMus').addEventListener('pointerdown',e=>{e.stopPropagation();musToggle()});
 function demoLane(d){if(!G)return;G.started=true;const L=clamp(G.lane+d,-1,1);IN.lane=L;onLane(L)}
 function demoJump(){if(!G)return;G.started=true;IN.jumpT=now_();onJump()}
 for(const [id,f] of[['dL',()=>demoLane(-1)],['dR',()=>demoLane(1)],['dJ',demoJump]])$(id).addEventListener('pointerdown',e=>{e.stopPropagation();audioOn();f()});
+window.__shot=q=>{const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const g=c.getContext('2d');
+  if(GLW.ok){const m=(GLW.m.match(/[-\d.e]+/g)||[1,0,0,1,0,0]).map(Number);g.setTransform(m[0],m[1],m[2],m[3],m[4]*DPR,m[5]*DPR);g.drawImage(GLW.cv,0,0);g.setTransform(1,0,0,1,0,0)}
+  g.drawImage(cv,0,0);return c.toDataURL('image/jpeg',q||.9)};
 window.__run={MUS,setLevel,get LEVEL(){return LEVEL},get G(){return G},get MODE(){return MODE},IN,CFG,OBST,demoLane,demoJump,startRun};
 </script>
 </body>
