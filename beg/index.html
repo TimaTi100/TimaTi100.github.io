@@ -144,10 +144,10 @@ const OBST_AUTO=[
 const LEN=()=>AUTO()?CFG.lenAuto:CFG.len,CHK=()=>AUTO()?260:CHECK;
 
 /* ---------- картинки ---------- */
-const META={fon:{w:1080,h:778,hor:769.9},korabl:{w:2048,h:1080,ax:.4965,ay:.962},doroga:{w:3184,h:2496,center:1590},
+const META={fon:{w:1536,h:1024,hor:1001},korabl:{w:1505,h:823,ax:.5037,ay:.966},doroga:{w:3184,h:2496,center:1590},
   topol:{ax:.509},fonar:{ax:.849},brevno:{ax:.5},derevo:{ax:.5},mashina1:{ax:.5},mashina2:{ax:.5},mashina3:{ax:.5},mashina4:{ax:.5},znak:{ax:.5,ly:.35,lh:.35},ograda:{ax:.5},oblomok:{ax:.5},konteiner:{ax:.5},balka:{ax:.5,ly:.3,lh:.2}};
 const IMG={};const NAMES=['fon','korabl','doroga','dom0','dom1','dom2','dom3','topol','fonar','brevno','derevo','mashina1','mashina2','mashina3','mashina4','znak','ograda','oblomok','konteiner','balka'];
-const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=4'}))).then(()=>{if(!(GLW.init&&GLW.init()))buildMips()});
+const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=5'}))).then(()=>{if(!(GLW.init&&GLW.init()))buildMips()});
 const MIP={};
 function buildMips(){
   for(const n of['doroga','dom0','dom1','dom2','dom3']){

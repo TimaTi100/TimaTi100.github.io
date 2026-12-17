@@ -98,7 +98,7 @@ const CFG={guardY:.55,downY:.9,punchV:1.7,hp:20,lives:5,firstAtk:2.5,every:[3,4]
 
 /* ---------- картинки ---------- */
 const IMG={};const NAMES=['fon','stoika','zamakh','udar1','udar2','udar3','zamakhR','udar1R','udar2R','udar3R','nokaut'];
-const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=6'})));
+const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=7'})));
 
 /* ---------- холст ---------- */
 const cv=$('g'),cx=cv.getContext('2d');let W=0,H=0,DPR=1;
