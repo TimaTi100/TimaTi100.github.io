@@ -67,7 +67,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="gw" class="off"></canvas><canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v18</div>
+<div id="ver">бег · прототип v19</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
@@ -217,13 +217,13 @@ async function fetchP(url,onp){
 function progL(f,g){$('lbar').style.width=(f?f*100:Math.min(95,g/60000))+'%';$('lp').textContent='Загружаю распознавание движений: '+(f?Math.round(f*100)+'%':(g/1048576).toFixed(1)+' МБ')}
 /* Распознавание движений в отдельном потоке (Web Worker): игра рисуется плавно, а камера обрабатывается параллельно.
    Если поток не запустится — работаем по-старому, в основном потоке. */
-const WK_SRC=`var exports={},module={exports:exports};let lm=null;
+const WK_SRC=`var exports={},module={exports:exports};let lm=null,DL='';
 onmessage=async e=>{const d=e.data;
  if(d.t==='init'){try{const src=await (await fetch(d.mp+'/vision_bundle.cjs')).text();importScripts(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
    const M=exports.PoseLandmarker?exports:module.exports,fs=await M.FilesetResolver.forVisionTasks(d.mp+'/wasm');
    const opt=dl=>({baseOptions:{modelAssetBuffer:new Uint8Array(d.buf),delegate:dl},runningMode:'VIDEO',numPoses:1});
-   try{lm=await M.PoseLandmarker.createFromOptions(fs,opt('GPU'))}catch(err){lm=await M.PoseLandmarker.createFromOptions(fs,opt('CPU'))}
-   postMessage({t:'ready'})}catch(err){postMessage({t:'err',m:String(err&&err.message||err)})}}
+   try{lm=await M.PoseLandmarker.createFromOptions(fs,opt('GPU'));DL='GPU'}catch(err){lm=await M.PoseLandmarker.createFromOptions(fs,opt('CPU'));DL='CPU'}
+   postMessage({t:'ready',dl:DL})}catch(err){postMessage({t:'err',m:String(err&&err.message||err)})}}
  else if(d.t==='frame'){let r=null;try{r=lm.detectForVideo(d.bmp,d.ts)}catch(err){}try{d.bmp.close()}catch(_){}
    const L=r&&r.landmarks&&r.landmarks[0];postMessage({t:'res',ts:d.ts,lm:L?L.map(p=>[p.x,p.y,p.visibility]):null})}};`;
 let WKR=null,wkBusy=false,wkT=0;
@@ -231,7 +231,7 @@ function startWorker(buf){return new Promise((res,rej)=>{
   WKR=new Worker(URL.createObjectURL(new Blob([WK_SRC],{type:'text/javascript'})));
   const to=setTimeout(()=>rej(new Error('поток не ответил')),40000);
   WKR.onmessage=e=>{const d=e.data;
-    if(d.t==='ready'){clearTimeout(to);res()}
+    if(d.t==='ready'){clearTimeout(to);IN.dlg='поток '+d.dl;res()}
     else if(d.t==='err'){clearTimeout(to);rej(new Error(d.m))}
     else if(d.t==='res'){wkBusy=false;if(IN.src==='cam')procLm(d.ts,d.lm?d.lm.map(p=>({x:p[0],y:p[1],visibility:p[2]})):null)}};
   WKR.onerror=e=>{clearTimeout(to);rej(new Error(e.message||'ошибка потока'))};
@@ -247,8 +247,8 @@ async function loadModel(){
   const mod=await import(MP+'/vision_bundle.mjs');
   const fs=await mod.FilesetResolver.forVisionTasks(MP+'/wasm');
   const opt=d=>({baseOptions:{modelAssetBuffer:buf.slice(),delegate:d},runningMode:'VIDEO',numPoses:1});
-  try{return await mod.PoseLandmarker.createFromOptions(fs,opt('GPU'))}
-  catch(e){return await mod.PoseLandmarker.createFromOptions(fs,opt('CPU'))}
+  try{const r=await mod.PoseLandmarker.createFromOptions(fs,opt('GPU'));IN.dlg='основной GPU';return r}
+  catch(e){IN.dlg='основной CPU';return await mod.PoseLandmarker.createFromOptions(fs,opt('CPU'))}
 }
 function fail(m){stopCam();$('et').textContent=m;show('err');MODE='err'}
 async function startCam(){
@@ -310,7 +310,8 @@ function detect(now){
     if(wkBusy&&now-wkT>2000)wkBusy=false;
     if(wkBusy||vid.currentTime===lastVT)return;
     lastVT=vid.currentTime;wkBusy=true;wkT=now;const ts=now;
-    createImageBitmap(vid).then(b=>WKR.postMessage({t:'frame',bmp:b,ts},[b])).catch(()=>{wkBusy=false});
+    const vw0=vid.videoWidth||640,vh0=vid.videoHeight||480,ks=Math.min(1,320/Math.max(vw0,vh0));
+    createImageBitmap(vid,ks<1?{resizeWidth:Math.round(vw0*ks),resizeHeight:Math.round(vh0*ks),resizeQuality:'low'}:{}).then(b=>WKR.postMessage({t:'frame',bmp:b,ts},[b])).catch(()=>{wkBusy=false});
     return;
   }
   if(now-lastDet<30||vid.currentTime===lastVT)return;
@@ -433,7 +434,7 @@ function calibStep(dt){
    Прыжок — обе руки вверх: кисти выше головы (или ушли за верх кадра) и оба локтя выше плеч.
    В сторону — наклон корпуса (сдвиг головы). Присесть — по-настоящему присесть: плечи резко ниже обычного.
    Всё меряем в ширинах плеч: игрок стоит близко, примерно в метре от телефона. */
-const ARM={pump:false,lo:.25,hi:.8,k:.5,up:.25,jumpUp:.35,laneOut:.62,laneIn:.3,bendA:8,bendN:.15,bendS:.2,duckIn:.55,duckOut:.35,win:2500};
+const ARM={pump:false,lo:.25,hi:.8,k:.5,up:.25,jumpUp:.35,laneOut:.62,laneIn:.3,laneEarly:.42,vLane:1.1,duckEarly:.38,vDuck:1.4,bendA:8,bendN:.15,bendS:.2,duckIn:.55,duckOut:.35,win:2500};
 function detectArms(now,lm){
   const dt=IN.lastT?clamp((now-IN.lastT)/1000,.005,.25):1/30;IN.lastT=now;
   // видно голову или плечи (при глубоком приседе вблизи плечи уходят за нижний край кадра — тогда хватает головы)
@@ -482,7 +483,7 @@ function detectArms(now,lm){
   else if(!IN.jarm&&!upL&&!upR&&-drop<.15)IN.jarm=true;
   // шаг в сторону. По записям игрока: при шаге всё тело уходит целиком — плечи ровные, голова над плечами, таз вместе с плечами.
   // При наклоне линия плеч косая (10–36°), голова уходит дальше плеч, а таз стоит. Поэтому меряем позу, а не только расстояние.
-  const hipOk=inF(lm[23])&&inF(lm[24]),kx=Math.min(1,dt*14),sm=(o,v)=>o==null?v:o+(v-o)*kx;
+  const hipOk=inF(lm[23])&&inF(lm[24]),kx=Math.min(1,dt*20),sm=(o,v)=>o==null?v:o+(v-o)*kx;
   const smx=shOk?(X(11)+X(12))/2:X(0);
   IN.bs=sm(IN.bs,(smx-cxF)/U);
   if(hipOk)IN.bh=sm(IN.bh,((X(23)+X(24))/2-cxF)/U);
@@ -502,15 +503,19 @@ function detectArms(now,lm){
     if(IN.ang!=null)IN.baseA+=(IN.ang-IN.baseA)*k2;if(IN.nos!=null)IN.baseN+=(IN.nos-IN.baseN)*k2}
   // уйти в сторону — только ровным шагом; вернуться — когда тело (таз, а без него плечи) пришло к середине. Сидя полосу не меняем
   const o=IN.off,pos=oH!=null?(oS+oH)/2:oS;IN.pos=pos;let L=IN.lane;
+  // скорость тела вбок и вниз (ширин плеч в секунду) за последние ~0.15 с
+  const VH=IN.vh||(IN.vh=[]);VH.push([now,pos,drop]);while(VH.length>2&&now-VH[1][0]>=150)VH.shift();
+  const vdt=(now-VH[0][0])/1000,vb=vdt>.05?(pos-VH[0][1])/vdt:0,vd=vdt>.05?(drop-VH[0][2])/vdt:0;IN.vb=vb;IN.vd=vd;
   if(!bent&&!IN.duck&&(IN.drop||0)<.4){
-    if(L===0){if(o<-ARM.laneOut)L=-1;else if(o>ARM.laneOut)L=1}
+    if(L===0){if(o<-ARM.laneOut||(o<-ARM.laneEarly&&vb<-ARM.vLane))L=-1;else if(o>ARM.laneOut||(o>ARM.laneEarly&&vb>ARM.vLane))L=1}
     else if(L===-1){if(o>ARM.laneOut)L=1;else if(pos>-ARM.laneIn)L=0}
     else{if(o<-ARM.laneOut)L=-1;else if(pos<ARM.laneIn)L=0}
   }
   if(L!==IN.lane){IN.lane=L;IN.fx.ln=now;logEv(now,'lane',L,+o.toFixed(2));onLane(L)}
   // присед: держится, пока игрок сидит
   IN.dkT=drop>ARM.duckIn&&IN.upT===0&&now-IN.jumpT>500?(IN.dkT||0)+dt:0;
-  if(!IN.duck&&IN.dkT>.04){IN.duck=true;IN.fx.d=now;logEv(now,'duck');onDuck()}
+  const early=!IN.duck&&drop>ARM.duckEarly&&vd>ARM.vDuck&&IN.upT===0&&now-IN.jumpT>600;
+  if(!IN.duck&&(IN.dkT>.04||early)){IN.duck=true;IN.fx.d=now;logEv(now,'duck',early?'рано':'');onDuck()}
   else if(IN.duck&&drop<ARM.duckOut){IN.duck=false;logEv(now,'up')}
 }
 // калибровка для рук
@@ -624,7 +629,7 @@ function stepRun(dt){
   // прыжок камеры
   if(G.jt>=0){G.jt+=dt;if(G.jt>(G.jd||.7)){G.jt=-1;snd('land')}}
   // полоса
-  const tx=G.lane*CFG.lane;G.cvx+=((tx-G.camX)*300-G.cvx*32)*dt;G.camX+=G.cvx*dt;          // за ~0.2 с на новой полосе
+  const tx=G.lane*CFG.lane;G.cvx+=((tx-G.camX)*700-G.cvx*50)*dt;G.camX+=G.cvx*dt;          // за ~0.12 с на новой полосе
   // препятствия
   for(const o of G.ob){
     if(o.done)continue;const rz=o.z-G.dist;
@@ -772,12 +777,12 @@ let LBL=null;
 function mkLabel(){
   const c=document.createElement('canvas');c.width=640;c.height=180;const g=c.getContext('2d');
   const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
-  rr(8,8,624,164,34);g.fillStyle='#111';g.fill();rr(20,20,600,140,26);g.fillStyle='#ffd51c';g.fill();
+  rr(2,2,636,176,40);g.fillStyle='#fff';g.fill();rr(10,10,620,160,33);g.fillStyle='#111';g.fill();rr(22,22,596,136,25);g.fillStyle='#ffd51c';g.fill();
   g.fillStyle='#111';for(const cx0 of[82,558]){g.beginPath();g.moveTo(cx0-40,52);g.lineTo(cx0+40,52);g.lineTo(cx0,128);g.closePath();g.fill()}
   let fz=88;g.font='800 '+fz+'px Rubik,Arial,sans-serif';const tw=g.measureText('ПРИСЯДЬ').width;if(tw>370){fz=Math.floor(fz*370/tw);g.font='800 '+fz+'px Rubik,Arial,sans-serif'}g.textAlign='center';g.textBaseline='middle';g.fillText('ПРИСЯДЬ',320,96);
   return c;
 }
-function lblRect(s,sx,sy,wpx,hpx){const M=META[s.img]||{},h=wpx*.115,w=h*640/180,cy=sy-hpx+hpx*(M.ly||.3);return{x:sx-w/2,y:cy-h/2,w,h}}
+function lblRect(s,sx,sy,wpx,hpx){const M=META[s.img]||{},h=wpx*.16,w=h*640/180,cy=sy-hpx+hpx*(M.ly||.3);return{x:sx-w/2,y:cy-h/2,w,h}}
 /* ---------- WebGL: дорога и стены домов в настоящей перспективе ----------
    Видеочип сам натягивает картинку на дорогу и стены с мипмапами и анизотропной
    фильтрацией: без полос и «лесенки». Если WebGL нет — старая отрисовка полосами. */
@@ -887,10 +892,8 @@ const GLW=(function(){
       const rx=Math.max(4,s.img==='fonar'?.5*F/rz:wpx*.52),ry=Math.max(2,(s.img==='fonar'?.12:.16)*F/rz*(s.w?Math.min(1.5,s.w*.5):1.4)),sa=.42*a;
       if(!s.ns)rect2(TX.ell,sx-rx,sy-ry,rx*2,ry*2,[15/255*sa,15/255*sa,20/255*sa,sa],0,0,1,1);
       const x0=sx-axx*wpx;
-      if(s.lbl){// препятствие «присядь»: мигающий жёлтый контур, картинка ярче, табличка ПРИСЯДЬ
-        const r=Math.max(2.5,wpx*.009),pu=.6+.4*Math.sin(now_()/1000*9),ca=.95*a*pu;SIL=1;
-        for(let k=0;k<8;k++){const an=k*Math.PI/4;rect2(t,x0+Math.cos(an)*r,sy-hpx+Math.sin(an)*r,wpx,hpx,[1,.88,.12,ca],0,0,1,1)}SIL=0;
-        rect2(t,x0,sy-hpx,wpx,hpx,[1.3*a,1.3*a,1.3*a,a],0,0,1,1);
+      if(s.lbl){// препятствие «присядь»: поверх крупная жёлтая табличка ПРИСЯДЬ
+        rect2(t,x0,sy-hpx,wpx,hpx,pa(a),0,0,1,1);
         const L=lblRect(s,sx,sy,wpx,hpx);rect2(TX.lbl,L.x,L.y,L.w,L.h,pa(a),0,0,1,1);
       }
       else if(s.flip)rect2(t,x0,sy-hpx,wpx,hpx,pa(a),1,0,0,1);else rect2(t,x0,sy-hpx,wpx,hpx,pa(a),0,0,1,1);
@@ -1054,7 +1057,7 @@ $('bMenu').onclick=()=>{stopCam();musStop();MODE='start';G=null;show('start')};
 $('bMus').onclick=e=>{e.preventDefault();musToggle()};
 // запись движений: по ней можно точно подстроить распознавание под конкретного игрока и телефон
 $('bLog').onclick=async()=>{
-  const d={v:'beg v18',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
+  const d={v:'beg v19',dlg:IN.dlg||'',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
     res:G?{dist:+G.dist.toFixed(1),hits:G.hits,jumps:G.jumps,end:G.end}:null};
   const txt=JSON.stringify(d),name='beg_dvizheniya_'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.txt';
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}

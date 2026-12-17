@@ -63,7 +63,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бой · прототип v8</div>
+<div id="ver">бой · прототип v9</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
@@ -82,7 +82,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 
 <div id="hud" class="scr hide"><div class="tb hide" id="tb"><button id="dL">← Уклон</button><button id="dR">Уклон →</button></div></div>
 
-<div id="res" class="scr hide"><div class="card"><p id="rt"></p><p id="rs"></p><button class="big" id="bAgain">Ещё раз</button><button class="link" id="bMenu">В начало</button></div></div>
+<div id="res" class="scr hide"><div class="card"><p id="rt"></p><p id="rs"></p><button class="big" id="bAgain">Ещё раз</button><button class="link hide" id="bLog">Отправить запись движений</button><button class="link" id="bMenu">В начало</button></div></div>
 
 <div id="err" class="scr hide"><div class="card"><p id="et"></p><button class="big" id="bRetry">Попробовать снова</button><button class="link" id="bErrDemo">Играть без камеры</button></div></div>
 
@@ -94,7 +94,7 @@ const MP=window.MP_BASE||'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0
 const MODEL=window.MODEL_URL||'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
 /* ---------- настройки боя (первый, лёгкий враг) ---------- */
-const CFG={guardY:.55,downY:.9,punchV:1.8,hp:20,lives:5,firstAtk:2.2,gapMin:1.5,gapMax:2.6,windup:.75,windup2:.55,combo:.4,f1:.07,f2:.12,f3:.09,recover:.22,lean:.36,duck:.42};
+const CFG={guardY:.55,downY:.9,punchV:1.7,hp:20,lives:5,firstAtk:2.5,every:[3,4],often:[2,3],oftenP:.15,windup:.8,f1:.07,f2:.12,f3:.09,recover:.22,lean:.36,duck:.42};
 
 /* ---------- картинки ---------- */
 const IMG={};const NAMES=['fon','stoika','zamakh','udar1','udar2','udar3','zamakhR','udar1R','udar2R','udar3R','nokaut'];
@@ -142,13 +142,13 @@ async function fetchP(url,onp){
   const out=new Uint8Array(got);let o=0;for(const c of ch){out.set(c,o);o+=c.length}return out;
 }
 function progL(f,g){$('lbar').style.width=(f?f*100:Math.min(95,g/60000))+'%';$('lp').textContent='Загружаю распознавание движений: '+(f?Math.round(f*100)+'%':(g/1048576).toFixed(1)+' МБ')}
-const WK_SRC=`var exports={},module={exports:exports};let lm=null;
+const WK_SRC=`var exports={},module={exports:exports};let lm=null,DL='';
 onmessage=async e=>{const d=e.data;
  if(d.t==='init'){try{const src=await (await fetch(d.mp+'/vision_bundle.cjs')).text();importScripts(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
    const M=exports.PoseLandmarker?exports:module.exports,fs=await M.FilesetResolver.forVisionTasks(d.mp+'/wasm');
    const opt=dl=>({baseOptions:{modelAssetBuffer:new Uint8Array(d.buf),delegate:dl},runningMode:'VIDEO',numPoses:1});
-   try{lm=await M.PoseLandmarker.createFromOptions(fs,opt('GPU'))}catch(err){lm=await M.PoseLandmarker.createFromOptions(fs,opt('CPU'))}
-   postMessage({t:'ready'})}catch(err){postMessage({t:'err',m:String(err&&err.message||err)})}}
+   try{lm=await M.PoseLandmarker.createFromOptions(fs,opt('GPU'));DL='GPU'}catch(err){lm=await M.PoseLandmarker.createFromOptions(fs,opt('CPU'));DL='CPU'}
+   postMessage({t:'ready',dl:DL})}catch(err){postMessage({t:'err',m:String(err&&err.message||err)})}}
  else if(d.t==='frame'){let r=null;try{r=lm.detectForVideo(d.bmp,d.ts)}catch(err){}try{d.bmp.close()}catch(_){}
    const L=r&&r.landmarks&&r.landmarks[0],WL=r&&r.worldLandmarks&&r.worldLandmarks[0];
    postMessage({t:'res',ts:d.ts,lm:L?L.map(p=>[p.x,p.y,p.visibility]):null,wl:WL?WL.map(p=>[p.x,p.y,p.z]):null})}};`;
@@ -157,7 +157,7 @@ function startWorker(buf){return new Promise((res,rej)=>{
   WKR=new Worker(URL.createObjectURL(new Blob([WK_SRC],{type:'text/javascript'})));
   const to=setTimeout(()=>rej(new Error('поток не ответил')),40000);
   WKR.onmessage=e=>{const d=e.data;
-    if(d.t==='ready'){clearTimeout(to);res()}
+    if(d.t==='ready'){clearTimeout(to);IN.dlg='поток '+d.dl;res()}
     else if(d.t==='err'){clearTimeout(to);rej(new Error(d.m))}
     else if(d.t==='res'){wkBusy=false;if(IN.src==='cam')procLm(d.ts,d.lm?d.lm.map(p=>({x:p[0],y:p[1],visibility:p[2]})):null,d.wl?d.wl.map(p=>({x:p[0],y:p[1],z:p[2]})):null)}};
   WKR.onerror=e=>{clearTimeout(to);rej(new Error(e.message||'ошибка потока'))};
@@ -173,8 +173,8 @@ async function loadModel(){
   const mod=await import(MP+'/vision_bundle.mjs');
   const fs=await mod.FilesetResolver.forVisionTasks(MP+'/wasm');
   const opt=d=>({baseOptions:{modelAssetBuffer:buf.slice(),delegate:d},runningMode:'VIDEO',numPoses:1});
-  try{return await mod.PoseLandmarker.createFromOptions(fs,opt('GPU'))}
-  catch(e){return await mod.PoseLandmarker.createFromOptions(fs,opt('CPU'))}
+  try{const r=await mod.PoseLandmarker.createFromOptions(fs,opt('GPU'));IN.dlg='основной GPU';return r}
+  catch(e){IN.dlg='основной CPU';return await mod.PoseLandmarker.createFromOptions(fs,opt('CPU'))}
 }
 function fail(m){stopCam();$('et').textContent=m;show('err');MODE='err'}
 async function startCam(){
@@ -207,7 +207,7 @@ function drawPv(){
 /* ---------- распознавание ---------- */
 const vis=(p,t)=>p&&(p.visibility===undefined||p.visibility>t);
 const mkH=()=>({vis:false,pw:null,pe:null,pt:0,v:0,last:0,st:'down',ext:0,arm:0,wp:null,spd:0,slowT:0,wy:2,g:.5,inn:.62,out:.82,peak:0,gN:0,gS:0});
-const IN={src:'cam',pose:false,lm:null,flip:false,baseX:.5,noseY0:.3,sw0:100,swH:[],off:0,duck:0,bp:null,bodyFast:false,H:[mkH(),mkH()],hist:[],lostT:0,
+const IN={log:[],ev:[],src:'cam',pose:false,lm:null,flip:false,baseX:.5,noseY0:.3,sw0:100,swH:[],off:0,duck:0,bp:null,bodyFast:false,H:[mkH(),mkH()],hist:[],lostT:0,
   // для режима без камеры
   dOff:0,dT:0};
 function detect(now){
@@ -216,7 +216,8 @@ function detect(now){
     if(wkBusy&&now-wkT>2000)wkBusy=false;
     if(wkBusy||vid.currentTime===lastVT)return;
     lastVT=vid.currentTime;wkBusy=true;wkT=now;const ts=now;
-    createImageBitmap(vid).then(b=>WKR.postMessage({t:'frame',bmp:b,ts},[b])).catch(()=>{wkBusy=false});
+    const vw0=vid.videoWidth||640,vh0=vid.videoHeight||480,ks=Math.min(1,320/Math.max(vw0,vh0));
+    createImageBitmap(vid,ks<1?{resizeWidth:Math.round(vw0*ks),resizeHeight:Math.round(vh0*ks),resizeQuality:'low'}:{}).then(b=>WKR.postMessage({t:'frame',bmp:b,ts},[b])).catch(()=>{wkBusy=false});
     return;
   }
   if(now-lastDet<30||vid.currentTime===lastVT)return;
@@ -224,8 +225,12 @@ function detect(now){
   let r;try{r=lmk.detectForVideo(vid,now)}catch(e){return}
   procLm(now,r&&r.landmarks&&r.landmarks[0],r&&r.worldLandmarks&&r.worldLandmarks[0]);
 }
+const LOGI=[0,11,12,13,14,15,16];
+function logEv(t,...a){if(IN.ev.length<4000)IN.ev.push([Math.round(t),...a])}
 function procLm(now,lm,wl){
   IN.wl=wl||null;
+  if(IN.src==='cam'&&IN.log.length<20000){const r=[Math.round(now)];if(lm)for(const i of LOGI){r.push(+lm[i].x.toFixed(4),+lm[i].y.toFixed(4),+(lm[i].visibility||0).toFixed(2))}
+    if(lm&&wl)for(const i of[11,12,13,14,15,16]){r.push(+wl[i].x.toFixed(3),+wl[i].y.toFixed(3),+wl[i].z.toFixed(3))}IN.log.push(r)}
   IN.lm=lm||null;IN.pose=!!(lm&&vis(lm[0],.5)&&vis(lm[11],.5)&&vis(lm[12],.5));
   cw.classList.toggle('ok',IN.pose);drawPv();
   if(!IN.pose){for(const h of IN.H){h.vis=false;h.pw=null}return}
@@ -239,7 +244,7 @@ function procLm(now,lm,wl){
   IN.off=S*(lm[0].x-IN.baseX)*vw/sc;
   IN.duck=(lm[0].y-IN.noseY0)*vh/IN.sw0;
   const bp=IN.bp,bdt=bp?(now-bp.t)/1000:0;
-  IN.bodyFast=!!(bp&&bdt>0&&bdt<.2&&Math.hypot((sx-bp.x)*vw,(sy-bp.y)*vh)/sc/bdt>2.0);
+  IN.bodyFast=!!(bp&&bdt>0&&bdt<.2&&Math.hypot((sx-bp.x)*vw,(sy-bp.y)*vh)/sc/bdt>3.2);
   IN.bp={x:sx,y:sy,t:now};
   IN.hist.push([now,IN.off,IN.duck]);while(IN.hist.length&&now-IN.hist[0][0]>700)IN.hist.shift();
   const nose=rel(lm[0]);
@@ -260,15 +265,17 @@ function procLm(now,lm,wl){
     // скорость кулака, м/с (сглаженная)
     if(h.wp&&dt>0){const sp=Math.hypot(pos.x-h.wp.x,pos.y-h.wp.y,pos.z-h.wp.z)/dt;h.spd=h.spd*.2+sp*.8}
     h.wp=pos;
-    const high=w.y<CFG.guardY;           // кулак выше середины груди — стойка
-    if(h.st==='down'){if(high&&h.ext<h.inn)h.st='guard'}
+    const high=w.y<CFG.guardY,rise=Math.max(.1,.5*((h.out||.8)-(h.g||.5)));           // кулак выше середины груди — стойка
+    if(h.st==='down'){if(high&&h.ext<h.inn){h.st='guard';h.vl=h.ext}}
     else if(h.st==='guard'){
+      h.vl=Math.min(h.vl==null?h.ext:h.vl,h.ext);              // самая согнутая точка после прошлого удара: новый удар — рывок вперёд от неё
       if(!high&&w.y>CFG.downY)h.st='down';
       // удар только из стойки: рука вытянулась или кулак резко полетел от подбородка
-      else if(!IN.bodyFast&&(h.ext>h.out||(h.spd>CFG.punchV&&h.ext>h.inn+.04))&&now-h.last>160){h.st='out';h.last=now;h.slowT=0;onPunch(i,w.y)}
+      else if(!IN.bodyFast&&(h.ext>Math.max(h.out,h.vl+rise)||(h.spd>CFG.punchV&&h.ext>Math.max(h.inn+.05,h.vl+rise*.7)))&&now-h.last>150){h.st='out';h.last=now;h.pk=h.ext;onPunch(i,w.y);logEv(now,'punch',i,+h.ext.toFixed(2),+h.spd.toFixed(1))}
     }else if(h.st==='out'){
-      // следующий удар засчитаю, только когда кулак вернётся к подбородку
-      if(h.ext<h.inn&&high&&h.spd<1.3){h.slowT+=dt;if(h.slowT>.04)h.st='guard'}else h.slowT=0;
+      // серия ударов: следующий засчитаю, как только кулак заметно пошёл назад (не нужно останавливаться у подбородка)
+      h.pk=Math.max(h.pk||0,h.ext);const back=Math.max(.1,.5*(h.out-h.g));
+      if(now-h.last>110&&(h.ext<h.inn||h.ext<h.pk-back)){h.st='guard';h.vl=h.ext}
       if(!high&&w.y>CFG.downY&&now-h.last>600)h.st='down';
     }
   }
@@ -310,7 +317,7 @@ function calibStep(dt){
     // пробные удары: меряю, насколько игрок выпрямляет руку
     for(const h of[A,B]){if(!h.vis)continue;h.peak=Math.max(h.peak,h.ext);if(!h.cal&&h.peak>h.g+.15&&h.ext<h.g+.1&&h.wy<CFG.guardY)h.cal=true}
     $('c2').textContent='Левой '+(A.cal?'✓':'—')+'   ·   правой '+(B.cal?'✓':'—');
-    const fin=()=>{for(const h of[A,B]){const pk=Math.max(h.peak,h.g+.25);h.out=h.g+.42*(pk-h.g);h.inn=Math.min(h.g+.22*(pk-h.g),h.out-.08);h.st='guard'}cnext()};
+    const fin=()=>{for(const h of[A,B]){const pk=Math.max(h.peak,h.g+.25);h.out=h.g+.36*(pk-h.g);h.inn=Math.min(h.g+.2*(pk-h.g),h.out-.07);h.st='guard'}cnext()};
     if(A.cal&&B.cal)fin();
     else if(C.t>8)hint('Кулак в телефон и назад');
     if(C.t>20)fin();
@@ -320,7 +327,7 @@ function calibStep(dt){
 /* ---------- бой ---------- */
 let G=null;
 function startFight(){
-  audioOn();
+  audioOn();IN.log=[];IN.ev=[];logEv(performance.now(),'fight');
   G={hp:CFG.hp,lives:CFG.lives,t:0,mode:'idle',mt:0,side:1,next:CFG.firstAtk,frame:'stoika',wob:0,wobDir:1,flashes:[],hurt:0,scratch:0,msg:'',msgT:0,msgGood:true,stats:{hits:0,dodges:0,taken:0,atk:0},sink:0,end:null,endT:0,shake:0};
   MODE='fight';show('hud');$('tb').classList.toggle('hide',IN.src!=='demo');
   cw.className=IN.src==='cam'?'wsmall'+(IN.pose?' ok':''):'off';
@@ -356,7 +363,7 @@ function stepFight(dt){
       // клешни чередуются: чаще другой клешнёй, иногда той же; бывает связка — сразу вторая клешня
       const SH=G.sides||(G.sides=[]),two=SH.length>1&&SH[SH.length-1]===SH[SH.length-2];
       G.side=G.forceSide||(G.stats.atk===0?(Math.random()<.5?1:-1):two?-G.side:Math.random()<.7?-G.side:G.side);SH.push(G.side);   // одной клешнёй не больше двух раз подряд
-      G.wu=G.forceSide?CFG.windup2:CFG.windup;G.forceSide=0;G.frame='zamakh';G.stats.atk++;snd('wind')}
+      G.wu=CFG.windup;G.forceSide=0;G.frame='zamakh';G.stats.atk++;snd('wind')}
   }else if(G.mode==='windup'){
     if(G.mt>=(G.wu||CFG.windup)){G.mode='strike';G.mt=0;G.frame='udar1';snd('swish')}
   }else if(G.mode==='strike'){
@@ -366,12 +373,13 @@ function stepFight(dt){
     else if(t<CFG.f1+CFG.f2+CFG.f3)G.frame='udar3';
     else{G.mode='recover';G.mt=0;G.frame='stoika'}
   }else if(G.mode==='recover'){
-    if(G.mt>CFG.recover){G.mode='idle';if(!G.combo&&G.stats.atk>1&&Math.random()<CFG.combo){G.combo=true;G.forceSide=-G.side;G.next=.15}else{G.combo=false;G.next=CFG.gapMin+Math.random()*(CFG.gapMax-CFG.gapMin)}}
+    if(G.mt>CFG.recover){G.mode='idle';const [a,b]=Math.random()<CFG.oftenP?CFG.often:CFG.every,cyc=(G.wu||CFG.windup)+CFG.f1+CFG.f2+CFG.f3+CFG.recover;G.next=Math.max(.3,a+Math.random()*(b-a)-cyc)}   // от замаха до замаха 3–4 с, изредка 2–3 с
   }
 }
 function resolveHit(){
   const ds=dodgeState(),need=G.side===1?'r':'l';
   const ok=ds[need]>CFG.lean||ds.d>CFG.duck;
+  logEv(performance.now(),'atk',G.side,ok?1:0,+ds.r.toFixed(2),+ds.l.toFixed(2));
   if(ok){G.stats.dodges++;snd('dodge');say(ds.d>CFG.duck&&ds[need]<=CFG.lean?'НЫРОК!':'УВЕРНУЛСЯ!','good')}
   else{
     G.lives--;G.stats.taken++;G.hurt=1;G.scratch=1;G.shake=1;snd('snap');snd('hurt');
@@ -381,7 +389,7 @@ function resolveHit(){
   }
 }
 function finish(){
-  MODE='res';show('res');cw.className='off';
+  MODE='res';show('res');cw.className='off';$('bLog').classList.toggle('hide',!(IN.src==='cam'&&IN.log.length>30));
   const s=G.stats;
   if(G.end==='win'){$('rt').textContent='Победа! Краб в нокауте';$('rs').innerHTML='Попаданий: <b>'+s.hits+'</b><br>Уклонов: <b>'+s.dodges+'</b> из '+s.atk+'<br>Осталось жизней: <b>'+G.lives+'</b> из '+CFG.lives}
   else{$('rt').textContent='Краб победил';$('rs').innerHTML='До нокаута не хватило <b>'+G.hp+'</b> ударов<br>Уклонов: <b>'+s.dodges+'</b> из '+s.atk+'<br>Совет: как только краб поднял клешню, наклонись в другую сторону'}
@@ -454,7 +462,7 @@ function drawFight(){
   cx.restore();
   // подсказка уклона во время замаха
   if(G.mode==='windup'&&!G.end){
-    const dir=G.side===1?1:-1,lb=R.y+R.h*LEG,ze=IN.src==='demo'?H-92:H-14,y=(lb+ze)/2,on=(G.mt*5)%1<.7;
+    const dir=G.side===1?1:-1,lb=R.y+R.h*LEG,ze=IN.src==='demo'?H-92:H-14,y=(lb+ze)/2,on=(G.mt*4)%1<.7;
     if(on){
       const fs=fitSize('УКЛОН',Math.round(Math.min(W*.14,(ze-lb)*.7)),W*.58),tx=W/2-dir*W*.13;
       juicy('УКЛОН',tx,y,fs,'go',.3);
@@ -503,6 +511,13 @@ function startDemo(){audioOn();keepAwake();IN.src='demo';stopCam();imgP.then(sta
 $('bDemo').onclick=startDemo;$('bErrDemo').onclick=startDemo;
 $('bRetry').onclick=()=>{startCam()};
 $('bAgain').onclick=()=>{if(IN.src==='cam'&&stream){startFight()}else if(IN.src==='cam'){startCam()}else startDemo()};
+$('bLog').onclick=async()=>{
+  const d={v:'krab v9',dlg:IN.dlg||'',ua:navigator.userAgent,vw:vid.videoWidth,vh:vid.videoHeight,flip:IN.flip,H:IN.H.map(h=>({g:h.g,inn:h.inn,out:h.out})),idx:LOGI,ev:IN.ev,log:IN.log,
+    res:G?{hp:G.hp,lives:G.lives,stats:G.stats,end:G.end}:null};
+  const txt=JSON.stringify(d),name='boi_dvizheniya_'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.txt';
+  try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+};
 $('bMenu').onclick=()=>{stopCam();MODE='start';show('start')};
 function demoDodge(d){IN.dOff=d;IN.dT=1.3}
 $('dL').addEventListener('pointerdown',e=>{e.stopPropagation();demoDodge(-1)});
