@@ -60,14 +60,14 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">прототип v6</div>
+<div id="ver">прототип v7</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
   <div><h1>Бой с крабом</h1><p class="sub">Монстры вышли на улицы. Первый противник — краб. Бей его руками, уходи от клешни.</p></div>
   <div class="sp"></div>
   <div class="card">
-    <p class="rules">👊 <b>Бей кулаками</b> в сторону экрана. 20 попаданий — и краб в нокауте.<br>↔️ Когда краб <b>замахнулся клешнёй</b>, наклонись в другую сторону или присядь.<br>❤️ У тебя 5 жизней.<br>📱 Поставь телефон вертикально на уровне груди и отойди на 1,5–2 метра.</p>
+    <p class="rules">🥊 Встань в <b>стойку боксёра</b>: кулаки у подбородка.<br>👊 <b>Бей прямым</b> в сторону телефона и возвращай кулак к подбородку: один взмах — один удар. 20 попаданий — и краб в нокауте.<br>↔️ Когда краб <b>замахнулся клешнёй</b>, наклонись в другую сторону или присядь.<br>❤️ У тебя 5 жизней.<br>📱 Поставь телефон вертикально на уровне груди и отойди на 1,5–2 метра.</p>
     <button class="big" id="bCam">Поехали</button>
     <button class="link" id="bDemo">Попробовать без камеры (пальцем)</button>
   </div>
@@ -75,7 +75,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 
 <div id="load" class="scr hide"><div class="card"><p id="lt">Включаю камеру…</p><p id="lp">Загружаю распознавание движений…</p><div class="bar"><i id="lbar"></i></div></div></div>
 
-<div id="calib" class="scr hide"><div class="card"><div class="dots"><i></i><i></i></div><p id="c1"></p><p id="c2"></p><p id="hint" class="hide"></p></div></div>
+<div id="calib" class="scr hide"><div class="card"><div class="dots"><i></i><i></i><i></i><i></i></div><p id="c1"></p><p id="c2"></p><p id="hint" class="hide"></p></div></div>
 
 <div id="hud" class="scr hide"><div class="tb hide" id="tb"><button id="dL">← Уклон</button><button id="dR">Уклон →</button></div></div>
 
@@ -91,7 +91,7 @@ const MP=window.MP_BASE||'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0
 const MODEL=window.MODEL_URL||'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
 /* ---------- настройки боя (первый, лёгкий враг) ---------- */
-const CFG={hp:20,lives:5,firstAtk:3.2,gapMin:3.0,gapMax:4.6,windup:1.05,f1:.10,f2:.17,f3:.13,recover:.35,lean:.36,duck:.42};
+const CFG={guardY:.55,downY:.9,punchV:2.4,hp:20,lives:5,firstAtk:3.2,gapMin:3.0,gapMax:4.6,windup:1.05,f1:.10,f2:.17,f3:.13,recover:.35,lean:.36,duck:.42};
 
 /* ---------- картинки ---------- */
 const IMG={};const NAMES=['fon','stoika','zamakh','udar1','udar2','udar3','zamakhR','udar1R','udar2R','udar3R','nokaut'];
@@ -178,7 +178,7 @@ function drawPv(){
 
 /* ---------- распознавание ---------- */
 const vis=(p,t)=>p&&(p.visibility===undefined||p.visibility>t);
-const mkH=()=>({vis:false,pw:null,pe:null,pt:0,v:0,armed:true,last:0});
+const mkH=()=>({vis:false,pw:null,pe:null,pt:0,v:0,last:0,st:'down',ext:0,arm:0,wp:null,spd:0,slowT:0,wy:2,g:.5,inn:.62,out:.82,peak:0,gN:0,gS:0});
 const IN={src:'cam',pose:false,lm:null,flip:false,baseX:.5,noseY0:.3,sw0:100,swH:[],off:0,duck:0,bp:null,bodyFast:false,H:[mkH(),mkH()],hist:[],lostT:0,
   // для режима без камеры
   dOff:0,dT:0};
@@ -188,6 +188,7 @@ function detect(now){
   lastDet=now;lastVT=vid.currentTime;
   let r;try{r=lmk.detectForVideo(vid,now)}catch(e){return}
   const lm=r&&r.landmarks&&r.landmarks[0];
+  IN.wl=r&&r.worldLandmarks&&r.worldLandmarks[0]||null;
   IN.lm=lm||null;IN.pose=!!(lm&&vis(lm[0],.5)&&vis(lm[11],.5)&&vis(lm[12],.5));
   cw.classList.toggle('ok',IN.pose);drawPv();
   if(!IN.pose){for(const h of IN.H){h.vis=false;h.pw=null}return}
@@ -211,13 +212,28 @@ function detect(now){
     h.vis=vis(Wp,.3)&&vis(Ep,.3)&&Wp.x>0&&Wp.x<1&&Wp.y>0&&Wp.y<1.02;
     if(!h.vis){h.pw=null;continue}
     const s=rel(Sp),e=rel(Ep),w=rel(Wp);
-    const wn={x:w.x-nose.x,y:w.y-nose.y},es={x:e.x-s.x,y:e.y-s.y};
-    let v=0;
-    if(h.pw&&now-h.pt>0&&now-h.pt<200){const dt=(now-h.pt)/1000;v=Math.max(Math.hypot(wn.x-h.pw.x,wn.y-h.pw.y),Math.hypot(es.x-h.pe.x,es.y-h.pe.y))/dt}
-    h.v=v;h.pw=wn;h.pe=es;h.pt=now;h.wy=w.y;
-    if(v<1.1)h.armed=true;
-    // удар: быстрое движение руки (не всего тела), рука выше пояса, рука «перезарядилась»
-    if(h.armed&&v>2.5&&!IN.bodyFast&&w.y<1.3&&now-h.last>260){h.armed=false;h.last=now;onPunch(i,w.y)}
+    const dt=h.pt&&now-h.pt<250?(now-h.pt)/1000:0;h.pt=now;h.wy=w.y;
+    // вытянутость руки: расстояние плечо-кулак к длине руки (по 3D, если есть)
+    let ext,pos;
+    const wl=IN.wl;
+    if(wl&&wl[si]&&wl[ei]&&wl[wi]){const S3=wl[si],E3=wl[ei],W3=wl[wi],d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+      const arm=d(S3,E3)+d(E3,W3);h.arm=h.arm?h.arm*.92+arm*.08:arm;ext=d(W3,S3)/h.arm;pos={x:W3.x,y:W3.y,z:W3.z,k:1}}
+    else{const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);const arm=d2(s,e)+d2(e,w);h.arm=h.arm?h.arm*.92+arm*.08:arm;ext=d2(w,s)/h.arm;pos={x:w.x*.36,y:w.y*.36,z:0,k:0}}
+    h.ext=h.ext?h.ext*.35+ext*.65:ext;
+    // скорость кулака, м/с (сглаженная)
+    if(h.wp&&dt>0){const sp=Math.hypot(pos.x-h.wp.x,pos.y-h.wp.y,pos.z-h.wp.z)/dt;h.spd=h.spd*.4+sp*.6}
+    h.wp=pos;
+    const high=w.y<CFG.guardY;           // кулак выше середины груди — стойка
+    if(h.st==='down'){if(high&&h.ext<h.inn)h.st='guard'}
+    else if(h.st==='guard'){
+      if(!high&&w.y>CFG.downY)h.st='down';
+      // удар только из стойки: рука вытянулась или кулак резко полетел от подбородка
+      else if(!IN.bodyFast&&(h.ext>h.out||(h.spd>CFG.punchV&&h.ext>h.inn+.06))&&now-h.last>200){h.st='out';h.last=now;h.slowT=0;onPunch(i,w.y)}
+    }else if(h.st==='out'){
+      // следующий удар засчитаю, только когда кулак вернётся к подбородку
+      if(h.ext<h.inn&&high&&h.spd<1.0){h.slowT+=dt;if(h.slowT>.06)h.st='guard'}else h.slowT=0;
+      if(!high&&w.y>CFG.downY&&now-h.last>600)h.st='down';
+    }
   }
 }
 function adaptBase(dt){
@@ -231,10 +247,10 @@ function dodgeState(){
 }
 
 /* ---------- калибровка ---------- */
-const CT=[['Встань в кадр','Отойди на 1,5–2 метра. В кадре нужны голова, плечи и обе руки'],['Наклонись влево','Так я пойму, где лево и где право'],['Готово!','Краб уже идёт…']];
+const CT=[['Встань в кадр','Отойди на 1,5–2 метра. В кадре нужны голова, плечи и обе руки'],['Наклонись влево','Так я пойму, где лево и где право'],['Встань в стойку','Кулаки к подбородку, локти внизу, как у боксёра'],['Ударь прямым','Левой и правой, кулаком в сторону телефона, и верни к подбородку'],['Готово!','Краб уже идёт…']];
 let C=null;
-function beginCalib(){MODE='calib';show('calib');cw.className='wbig'+(IN.pose?' ok':'');C={k:0,t:0,n:0,ax:0,ay:0,as:0,hold:0};IN.flip=false;calibUI()}
-function calibUI(){$('c1').textContent=CT[C.k][0];$('c2').textContent=CT[C.k][1];$('hint').classList.add('hide');document.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i<=Math.min(C.k,1)))}
+function beginCalib(){MODE='calib';show('calib');cw.className='wbig'+(IN.pose?' ok':'');C={k:0,t:0,n:0,ax:0,ay:0,as:0,hold:0};IN.flip=false;IN.H=[mkH(),mkH()];calibUI()}
+function calibUI(){$('c1').textContent=CT[C.k][0];$('c2').textContent=CT[C.k][1];$('hint').classList.add('hide');document.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i<=Math.min(C.k,3)))}
 function cnext(){C.k++;C.t=0;C.hold=0;calibUI();snd('tick')}
 function hint(t){$('hint').textContent=t;$('hint').classList.remove('hide')}
 function calibStep(dt){
@@ -246,6 +262,21 @@ function calibStep(dt){
   }else if(C.k===1){
     if(IN.pose&&Math.abs(IN.off)>.4){C.hold+=dt;if(C.hold>.2){if(IN.off>0)IN.flip=true;cnext()}}else C.hold=0;
     if(C.t>7)hint('Наклони голову и плечи влево, как будто уходишь от удара');
+  }else if(C.k===2){
+    // стойка: оба кулака высоко; запоминаю, насколько согнуты руки
+    const ok=IN.pose&&A.vis&&B.vis&&A.wy<CFG.guardY&&B.wy<CFG.guardY&&Math.abs(IN.off)<.4;
+    if(ok){C.hold+=dt;C.gA=(C.gA||0)+A.ext;C.gB=(C.gB||0)+B.ext;C.gn=(C.gn||0)+1;
+      if(C.hold>1.0){for(const [h,g] of[[A,C.gA/C.gn],[B,C.gB/C.gn]]){h.g=g;h.inn=g+.12;h.out=g+.3;h.peak=g;h.st='guard'}cnext()}}
+    else{C.hold=0;C.gA=C.gB=C.gn=0}
+    if(C.t>6)hint(IN.pose&&A.vis&&B.vis?'Подними оба кулака к подбородку':'Не вижу обе руки. Отойди чуть дальше');
+  }else if(C.k===3){
+    // пробные удары: меряю, насколько игрок выпрямляет руку
+    for(const h of[A,B]){if(!h.vis)continue;h.peak=Math.max(h.peak,h.ext);if(!h.cal&&h.peak>h.g+.15&&h.ext<h.g+.1&&h.wy<CFG.guardY)h.cal=true}
+    $('c2').textContent='Левой '+(A.cal?'✓':'—')+'   ·   правой '+(B.cal?'✓':'—');
+    const fin=()=>{for(const h of[A,B]){const pk=Math.max(h.peak,h.g+.25);h.out=h.g+.55*(pk-h.g);h.inn=Math.min(h.g+.25*(pk-h.g),h.out-.1);h.st='guard'}cnext()};
+    if(A.cal&&B.cal)fin();
+    else if(C.t>8)hint('Выпрямляй руку до конца, кулак прямо в телефон, и возвращай к подбородку');
+    if(C.t>20)fin();
   }else if(C.t>1.3){startFight()}
 }
 
@@ -406,6 +437,7 @@ function drawFight(){
     const shk=G.msgK==='bad'&&G.msgAge<.35?(Math.random()-.5)*fs*.12:0;
     juicy(G.msg,W/2+shk,y,fs,G.msgK,G.msgAge);cx.restore();
   }
+  if(IN.src==='cam'&&!G.end&&IN.lostT<=.4){const dn=IN.H.every(h=>h.st==='down'||!h.vis);G.ngT=dn?(G.ngT||0)+1/60:0;if(G.ngT>1.2){const yy=H*.82;cx.fillStyle='rgba(0,0,0,.62)';cx.fillRect(0,yy,W,64);cx.fillStyle='#ffe03a';cx.font='800 21px Rubik,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('Стойка! Кулаки к подбородку',W/2,yy+32);cx.textAlign='left'}}
   if(IN.src==='cam'&&IN.lostT>.4&&!G.end){cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(0,H*.42,W,70);cx.fillStyle='#fff';cx.font='800 22px Rubik,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('Не вижу тебя — встань в кадр',W/2,H*.42+35);cx.textAlign='left'}
 }
 function drawIdleBg(){if(IMG.fon)drawCover(IMG.fon);else{cx.fillStyle='#1b2a3a';cx.fillRect(0,0,W,H)}

@@ -21,6 +21,7 @@ html,body{height:100%;overflow:hidden;background:#1b2230;color:var(--ink);font-f
 .card{background:var(--card);border-radius:22px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .big{display:block;width:100%;height:68px;border:0;border-radius:18px;background:var(--red);color:#fff;font:800 22px Rubik,system-ui,sans-serif;cursor:pointer}
 .big:active{transform:scale(.98)}
+.lv{display:flex;gap:8px;margin-bottom:10px}.lvb{flex:1;height:62px;border:3px solid transparent;border-radius:14px;background:rgba(26,18,48,.08);color:var(--ink);font:800 18px Rubik,system-ui,sans-serif;line-height:1.1}.lvb small{display:block;font:500 13px Rubik,system-ui,sans-serif;margin-top:3px}.lvb.on{border-color:var(--red);background:#fff}
 .pill{display:block;width:100%;height:50px;margin-bottom:10px;border:0;border-radius:14px;background:rgba(26,18,48,.08);color:var(--ink);font:700 17px Rubik,system-ui,sans-serif}
 .link{display:block;width:100%;min-height:48px;margin-top:6px;border:0;background:none;color:var(--ink);font:500 16px Rubik,system-ui,sans-serif;text-decoration:underline;cursor:pointer}
 .bar{height:10px;border-radius:5px;background:rgba(26,18,48,.15);margin-top:10px;overflow:hidden}
@@ -62,14 +63,15 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v5</div>
+<div id="ver">бег · прототип v6</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
   <div><h1>Бег к кораблю</h1><p class="sub">Корабль рухнул в конце улицы. Беги туда, пока не стало поздно.</p></div>
   <div class="sp"></div>
   <div class="card">
-    <p class="rules">🏃 <b>Беги на месте</b>, поднимая колени. Чем чаще шаги, тем быстрее бег.<br>↔️ Машина или дерево на пути — <b>шагни влево или вправо</b>.<br>⬆️ Бревно — <b>подпрыгни на месте</b>, вверх, не вперёд.<br>⏱ На дорогу 90 секунд.<br>📱 Поставь телефон вертикально на уровне пояса и отойди на 2 метра. Убери всё, обо что можно споткнуться.</p>
+    <p class="rules">🏃 <b>Беги на месте</b>, поднимая колени на выбранную высоту. Чем чаще шаги, тем быстрее бег.<br>↔️ Машина или дерево на пути — <b>шагни влево или вправо</b>.<br>⬆️ Бревно — <b>подпрыгни на месте</b>, вверх, не вперёд.<br>⏱ На дорогу 90 секунд.<br>📱 Поставь телефон вертикально на уровне пояса и отойди на 2 метра. Убери всё, обо что можно споткнуться.</p>
+    <div class="lv"><button class="lvb" id="lv1">Лёгкий<small>колени до 45°</small></button><button class="lvb" id="lv2">Сложный<small>колени до 90°</small></button></div>
     <button class="pill hide" id="bMus">🎵 Музыка: вкл</button>
     <button class="big" id="bCam">Поехали</button>
     <button class="link" id="bDemo">Попробовать без камеры (кнопками)</button>
@@ -78,7 +80,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 
 <div id="load" class="scr hide"><div class="card"><p id="lt">Включаю камеру…</p><p id="lp">Загружаю распознавание движений…</p><div class="bar"><i id="lbar"></i></div></div></div>
 
-<div id="calib" class="scr hide"><div class="card"><div class="dots"><i></i><i></i><i></i></div><p id="c1"></p><p id="c2"></p><p id="hint" class="hide"></p></div></div>
+<div id="calib" class="scr hide"><div class="card"><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><p id="c1"></p><p id="c2"></p><p id="hint" class="hide"></p></div></div>
 
 <div id="hud" class="scr hide"><button id="hMus" class="hide">♪</button><div class="tb hide" id="tb"><button id="dL">←</button><button id="dJ" class="mid">Прыжок</button><button id="dR">→</button></div></div>
 
@@ -95,7 +97,7 @@ const MODEL=window.MODEL_URL||'https://storage.googleapis.com/mediapipe-models/p
 
 /* ---------- настройки бега (первая игра — щадящая) ---------- */
 const CFG={time:90,len:330,vmax:7.5,kStep:2.5,eye:2.6,lane:1.5,
-  stepUp:.14,stepRearm:.07,jumpUp:.30,laneOut:.7,laneIn:.4,jumpWin:1.1,stumble:1.1};
+  stepUp:.14,jumpUp:.30,laneOut:.7,laneIn:.4,jumpWin:1.1,stumble:1.1};
 // препятствия: z — метры от клуба; lane: -1 слева, 0 по центру, 1 справа
 const OBST=[
   {z:38,t:'log',tut:'jump'},
@@ -129,7 +131,8 @@ function buildMips(){
 
 /* ---------- холст ---------- */
 const cv=$('g'),cx=cv.getContext('2d');let W=0,H=0,DPR=1,SAT=0,HOR=0,F=0,CX=0;
-function resize(){SAT=($('satm')&&$('satm').offsetHeight)||0;DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cx.setTransform(DPR,0,0,DPR,0,0);HOR=Math.round(H*.40);F=W*1.157;CX=W/2}
+let LITE=false;
+function resize(){SAT=($('satm')&&$('satm').offsetHeight)||0;DPR=Math.min(LITE?1.4:2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cx.setTransform(DPR,0,0,DPR,0,0);HOR=Math.round(H*.40);F=W*1.157;CX=W/2}
 addEventListener('resize',resize);resize();
 
 /* ---------- звук ---------- */
@@ -224,7 +227,7 @@ function drawPv(){
 /* ---------- распознавание: колени, прыжок, шаг в сторону ---------- */
 const vis=(p,t)=>p&&(p.visibility===undefined||p.visibility>t);
 const inF=p=>vis(p,.5)&&p.x>0&&p.x<1&&p.y>0&&p.y<1;
-const IN={src:'cam',pose:false,full:false,lm:null,flip:false,baseX:.5,baseY:.4,sw0:100,swH:[],kb:[1.2,1.2],armed:[true,true],lift:[0,0],
+const IN={peak:[0,0],thr:[.1,.1],cad:0,lastStep:0,src:'cam',pose:false,full:false,lm:null,flip:false,baseX:.5,baseY:.4,sw0:100,swH:[],kb:[1.2,1.2],armed:[true,true],lift:[0,0],
   off:0,up:0,upV:0,upPrev:null,lane:0,steps:[],jumpT:-99,lostT:0,noKneeT:0,tx:.5,ty:.4,sw:100,kr:[1.2,1.2]};
 function detect(now){
   if(IN.src!=='cam'||!lmk||vid.readyState<2)return;
@@ -259,8 +262,9 @@ function detect(now){
     for(let i=0;i<2;i++){
       const hip=lm[23+i],kn=lm[25+i],kr=(kn.y-hip.y)*vh/sc;IN.kr[i]=kr;
       const lift=IN.kb[i]-kr;IN.lift[i]=lift;
-      if(IN.armed[i]&&lift>CFG.stepUp){IN.armed[i]=false;onStep(now,i)}
-      else if(!IN.armed[i]&&lift<CFG.stepRearm)IN.armed[i]=true;
+      IN.peak[i]=Math.max(IN.peak[i],lift);
+      if(IN.armed[i]&&lift>IN.thr[i]){IN.armed[i]=false;onStep(now,i)}
+      else if(!IN.armed[i]&&lift<IN.thr[i]*.4)IN.armed[i]=true;
     }
   }
 }
@@ -271,13 +275,17 @@ function adaptBase(dt){
   if(IN.full)for(let i=0;i<2;i++)if(IN.lift[i]>-.12&&IN.lift[i]<.05)IN.kb[i]+=(IN.kr[i]-IN.kb[i])*k*.6;
 }
 const now_=()=>performance.now();
-function cadence(){const t=now_();while(IN.steps.length&&t-IN.steps[0]>1600)IN.steps.shift();return IN.steps.length/1.6}
+function cadence(){return IN.cad}
+function cadDecay(dt){const gap=(now_()-IN.lastStep)/1000,lim=IN.cad>0?Math.max(.8,1.8/IN.cad):.8;if(gap>lim)IN.cad*=Math.pow(.3,dt);if(IN.cad<.2)IN.cad=0}
 
 /* ---------- калибровка ---------- */
-const CT=[['Встань в кадр целиком','Отойди от телефона метра на два. В кадре нужны голова, плечи и колени'],['Шагни влево','Так я пойму, где лево и где право'],['Вернись на место','Встань туда, где стоял сначала'],['Готово!','Беги к кораблю!']];
+const LEVELS={1:{name:'лёгкий',deg:45,k:.55,min:.035,txt:'Подними колено, чтобы бедро поднялось наполовину, как при лёгком беге (45°)'},2:{name:'сложный',deg:90,k:.7,min:.1,txt:'Подними колено до пояса, бедро параллельно полу (90°)'}};
+let LEVEL=1;try{LEVEL=+localStorage.getItem('beg_level')||1}catch(e){}
+function setLevel(l){LEVEL=l;try{localStorage.setItem('beg_level',l)}catch(e){}$('lv1').classList.toggle('on',l===1);$('lv2').classList.toggle('on',l===2)}
+const CT=[['Встань в кадр целиком','Отойди от телефона метра на два. В кадре нужны голова, плечи и колени'],['Шагни влево','Так я пойму, где лево и где право'],['Вернись на место','Встань туда, где стоял сначала'],['Подними правое колено',''],['Теперь левое колено',''],['Готово!','Беги к кораблю!']];
 let C=null;
 function beginCalib(){MODE='calib';show('calib');cw.className='wbig';C={k:0,t:0,n:0,ax:0,ay:0,as:0,k0:0,k1:0,hold:0};IN.flip=false;IN.lane=0;calibUI()}
-function calibUI(){$('c1').textContent=CT[C.k][0];$('c2').textContent=CT[C.k][1];$('hint').classList.add('hide');document.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i<=Math.min(C.k,2)))}
+function calibUI(){$('c1').textContent=CT[C.k][0];$('c2').textContent=CT[C.k][1]||LEVELS[LEVEL].txt;$('hint').classList.add('hide');document.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i<=Math.min(C.k,4)))}
 function cnext(){C.k++;C.t=0;C.hold=0;calibUI();snd('tick')}
 function hint(t){$('hint').textContent=t;$('hint').classList.remove('hide')}
 function calibStep(dt){
@@ -290,7 +298,17 @@ function calibStep(dt){
     if(IN.pose&&Math.abs(IN.off)>CFG.laneOut){C.hold+=dt;if(C.hold>.2){if(IN.off>0)IN.flip=true;IN.lane=-1;cnext()}}else C.hold=0;
     if(C.t>7)hint('Сделай шаг влево, на полметра');
   }else if(C.k===2){
-    if(IN.pose&&Math.abs(IN.off)<CFG.laneIn){C.hold+=dt;if(C.hold>.3){IN.lane=0;cnext()}}else C.hold=0;
+    if(IN.pose&&Math.abs(IN.off)<CFG.laneIn){C.hold+=dt;if(C.hold>.3){IN.lane=0;IN.peak=[0,0];cnext()}}else C.hold=0;
+  }else if(C.k===3||C.k===4){
+    // колено игрока: правое в кадре — это ближняя к краю нога; меряем, насколько высоко поднимает
+    const i=(C.k===3)!==IN.flip?1:0,L=LEVELS[LEVEL],other=1-i;
+    if(!IN.full){C.hold=0;if(C.t>5)hint('Не вижу колени. Отойди дальше');return}
+    const pk=Math.max(IN.peak[0],IN.peak[1]);
+    if((pk>=L.min||(C.t>12&&pk>.02))&&Math.max(IN.lift[0],IN.lift[1])<pk*.35){
+      C.knee=(C.knee||[]);C.knee.push(pk);IN.peak=[0,0];
+      if(C.k===4){const m=Math.min(...C.knee),t=Math.max(.03,m*L.k);IN.thr=[t,t];}
+      cnext();return}
+    if(C.t>6)hint(pk>.02?'Выше! Подними колено и опусти':'Подними колено и опусти, как при беге');
   }else if(C.t>1.1){startRun()}
 }
 
@@ -300,7 +318,7 @@ function mkObst(){return OBST.map(o=>Object.assign({},o,{done:false,cleared:fals
 function startRun(from){
   audioOn();WON=false;
   const d0=from||0;
-  G={dist:d0,v:0,t:0,time:CFG.time,camX:IN.lane*CFG.lane,lane:IN.lane,eyeB:0,bob:0,jt:-1,ob:mkObst(),stumble:0,shake:0,hurt:0,
+  G={dist:d0,v:0,t:0,time:CFG.time,camX:IN.lane*CFG.lane,lane:IN.lane,eyeB:0,ph:0,cadS:0,cvx:0,jt:-1,ob:mkObst(),stumble:0,shake:0,hurt:0,
      msg:'',msgT:0,msgK:'good',msgAge:0,tut:null,auto:0,started:false,end:null,endT:0,hits:0,jumps:0,passed:0,from:d0,lastTick:99,demoCad:0,idleT:0};
   for(const o of G.ob)if(o.z<d0+6){o.done=true;o.cleared=true}
   MODE='run';show('hud');$('tb').classList.toggle('hide',IN.src!=='demo');updMus();
@@ -309,8 +327,8 @@ function startRun(from){
 }
 function say(t,kind,len){G.msg=t;G.msgT=len||1.1;G.msgK=kind;G.msgAge=0}
 function onStep(now,i){
-  if(IN.src==='cam')IN.steps.push(now);
-  if(MODE==='run'&&G&&!G.end){snd('step');G.bob+=Math.PI;if(!G.started){G.started=true}}
+  if(IN.src==='cam'){const iv=(now-IN.lastStep)/1000;IN.lastStep=now;if(iv>.15&&iv<1.3)IN.cad=IN.cad?IN.cad*.55+(1/iv)*.45:1/iv;else if(!IN.cad)IN.cad=1.2}
+  if(MODE==='run'&&G&&!G.end){snd('step');const k=Math.round(G.ph/Math.PI)*Math.PI;G.ph+=(k-G.ph)*.35;if(!G.started){G.started=true}}
 }
 function hop(){if(G.jt<0){G.jt=0;snd('jump')}}
 function onJump(){
@@ -335,13 +353,14 @@ function stepRun(dt){
   const lost=IN.src==='cam'&&(!IN.pose||!IN.full);
   IN.lostT=lost?IN.lostT+dt:0;
   // темп бега -> скорость
+  if(IN.src==='cam')cadDecay(dt);
   let cad=IN.src==='demo'?(G.started?2.6:0):cadence();
   let vt=Math.min(CFG.vmax,cad*CFG.kStep);
   if(G.auto>0){G.auto-=dt;vt=Math.max(vt,5.2)}
   if(G.stumble>0){G.stumble-=dt;vt=0}
   if(G.tut)vt=0;
-  const acc=vt>G.v?2.2:3.5;G.v+=(vt-G.v)*Math.min(1,dt*acc);if(G.v<.05&&vt===0)G.v=0;
-  if(IN.src==='demo'&&G.started&&!G.tut&&G.stumble<=0){G.bob+=dt*cad*Math.PI;}
+  const acc=G.stumble>0||G.tut?4:vt>G.v?1.5:1.1;G.v+=(vt-G.v)*Math.min(1,dt*acc);if(G.v<.05&&vt===0)G.v=0;
+  G.cadS+=(cad-G.cadS)*Math.min(1,dt*2);G.ph+=dt*Math.PI*Math.max(G.cadS,G.v>.5?1.6:0);
   // таймер: стартует с первого шага, стоит на обучении и когда игрока не видно
   if(G.started&&!G.tut&&IN.lostT<.5){G.time-=dt;
     if(G.time<=10&&Math.ceil(G.time)!==G.lastTick){G.lastTick=Math.ceil(G.time);snd('tick')}
@@ -351,7 +370,7 @@ function stepRun(dt){
   // прыжок камеры
   if(G.jt>=0){G.jt+=dt;if(G.jt>.7){G.jt=-1;snd('land')}}
   // полоса
-  const tx=G.lane*CFG.lane;G.camX+=(tx-G.camX)*Math.min(1,dt*7);
+  const tx=G.lane*CFG.lane;G.cvx+=((tx-G.camX)*38-G.cvx*11)*dt;G.camX+=G.cvx*dt;
   // препятствия
   for(const o of G.ob){
     if(o.done)continue;const rz=o.z-G.dist;
@@ -403,7 +422,7 @@ function drawRoad(dist,camX){
   const TW=META.doroga.w,TH=META.doroga.h,PXM=194,RC=META.doroga.center;
   cx.fillStyle=LAWN;cx.fillRect(0,HOR,W,H-HOR);
   for(let y=HOR+1;y<H;){
-    const dy=y+.5-HOR,rh=dy>160?2:1;
+    const dy=y+.5-HOR,rh=LITE||dy>160?2:1;
     const z=F*EYEc/dy;
     if(z>300){y+=rh;continue}
     const span=W*z/F*PXM,u0=RC+((0-CX)*z/F+camX)*PXM;
@@ -446,7 +465,7 @@ function drawEnds(dist,camX){
   cx.globalAlpha=1;
 }
 function drawWalls(dist,camX){
-  const step=2;
+  const step=LITE?3:2;
   for(const side of[1,-1]){
     const XW=side>0?8.0:-7.6,SQ=side>0?WSEQ.r:WSEQ.l;
     for(let x=side>0?Math.ceil(CX+2):Math.floor(CX-2-step);side>0?x<W:x>-step;x+=side*step){
@@ -485,11 +504,14 @@ function drawSprite(s,dist,camX){
   else cx.drawImage(im,sx-axx*wpx,sy-hpx,wpx,hpx);
   cx.globalAlpha=1;
 }
+let CAMR=0;
 function drawWorld(){
-  const dist=G?G.dist:0,camX=G?G.camX:0;
+  const dist=G?G.dist:0,camX=G?G.camX+(G?Math.min(1,G.v/5)*.06*Math.sin(G.ph):0):0;
   const jumpH=G&&G.jt>=0?1.15*Math.sin(Math.PI*Math.min(1,G.jt/.7)):0;
-  const bob=G?.05*Math.abs(Math.sin(G.bob*.5))*Math.min(1,G.v/3):0;
+  const amp=G?Math.min(1,G.v/5):0;
+  const bob=G?-.055*amp*Math.cos(2*G.ph):0;
   EYEc=CFG.eye+jumpH+bob;
+  CAMR=G?Math.min(1,G.v/5)*.06*Math.sin(G.ph):0;
   drawBg();drawRoad(dist,camX);drawShip(dist,camX);drawEnds(dist,camX);drawWalls(dist,camX);
   const sp=decor(dist,dist+140);
   if(G)for(const o of G.ob){if(o.done&&o.z-dist<1.2)continue;
@@ -572,6 +594,7 @@ function drawHUD(){
 }
 function drawRun(){
   const sh=G.shake>0?G.shake*12:0;cx.save();if(sh)cx.translate((Math.random()-.5)*sh,(Math.random()-.5)*sh);
+  const roll=Math.min(1,G.v/5)*.011*Math.sin(G.ph);if(roll){cx.translate(W/2,HOR);cx.rotate(roll);cx.scale(1.03,1.03);cx.translate(-W/2,-HOR)}
   drawWorld();
   if(G.end==='win'){const k=clamp(G.endT/.9,0,1),e=k*k*(3-2*k);drawFinish(e,1.12-.12*e)}
   cx.restore();
@@ -594,9 +617,10 @@ function drawIdle(){
 }
 
 /* ---------- цикл ---------- */
-let last=performance.now();
+let last=performance.now(),FT=16;
 function loop(now){
-  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;
+  if(!LITE&&MODE==='run'&&FT>27&&G&&G.t>3){LITE=true;resize()}
   detect(now);
   if(MODE==='calib'){calibStep(dt);cw.className='wbig'+(IN.full?' ok':'')}
   if(MODE==='run'){adaptBase(dt);stepRun(dt);if(IN.src==='cam')cw.className='wsmall'+(IN.full?' ok':'')}
@@ -608,6 +632,7 @@ imgP.then(()=>requestAnimationFrame(loop));
 /* ---------- кнопки ---------- */
 $('bCam').onclick=()=>{startCam()};
 function startDemo(from){audioOn();keepAwake();musStart();IN.src='demo';IN.lane=0;stopCam();imgP.then(()=>startRun(from))}
+setLevel(LEVEL);$('lv1').onclick=()=>setLevel(1);$('lv2').onclick=()=>setLevel(2);
 $('bDemo').onclick=()=>startDemo();$('bErrDemo').onclick=()=>startDemo();
 $('bRetry').onclick=()=>{startCam()};
 $('bAgain').onclick=()=>{const from=G&&G.end==='time'&&G.dist>=CHECK?CHECK:0;
@@ -619,7 +644,7 @@ $('hMus').addEventListener('pointerdown',e=>{e.stopPropagation();musToggle()});
 function demoLane(d){if(!G)return;G.started=true;const L=clamp(G.lane+d,-1,1);IN.lane=L;onLane(L)}
 function demoJump(){if(!G)return;G.started=true;IN.jumpT=now_();onJump()}
 for(const [id,f] of[['dL',()=>demoLane(-1)],['dR',()=>demoLane(1)],['dJ',demoJump]])$(id).addEventListener('pointerdown',e=>{e.stopPropagation();audioOn();f()});
-window.__run={MUS,get G(){return G},get MODE(){return MODE},IN,CFG,OBST,demoLane,demoJump,startRun};
+window.__run={MUS,setLevel,get LEVEL(){return LEVEL},get G(){return G},get MODE(){return MODE},IN,CFG,OBST,demoLane,demoJump,startRun};
 </script>
 </body>
 </html>
