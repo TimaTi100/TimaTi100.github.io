@@ -29,8 +29,8 @@ html,body{height:100%;overflow:hidden;background:#1b2230;color:var(--ink);font-f
 .bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
 h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10px rgba(0,0,0,.6)}
 .sub{font-size:17px;font-weight:500;margin-top:10px;color:#fff;line-height:1.35;text-shadow:0 2px 6px rgba(0,0,0,.8)}
-.rules{font-size:16px;line-height:1.45;margin-bottom:14px}
-.rules b{font-weight:800}
+.rules{font-size:20px;font-weight:700;line-height:1.55;margin-bottom:12px;background:#1a1230;color:#fff;border-radius:16px;padding:12px 14px}
+.rules b{font-weight:800;color:#ffe03a}
 #ver{position:fixed;left:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);z-index:7;font:500 11px Rubik,sans-serif;color:rgba(255,255,255,.75);text-shadow:0 1px 3px #000;pointer-events:none}
 #cw{position:fixed;z-index:6;border:4px solid var(--red);border-radius:22px;overflow:hidden;background:#000;aspect-ratio:3/4}
 #cw.ok{border-color:var(--ok)}
@@ -45,9 +45,12 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 .dots{display:flex;gap:8px;margin-bottom:12px}
 .dots i{width:34px;height:7px;border-radius:4px;background:rgba(26,18,48,.18)}
 .dots i.on{background:var(--red)}
-#c1{font-size:32px;font-weight:800;line-height:1.05}
-#c2{font-size:18px;margin-top:8px;line-height:1.35}
-#hint{color:var(--red);font-weight:700;font-size:16px;margin-top:10px}
+#calib .card{background:rgba(14,10,30,.94);border:3px solid var(--gold);color:#fff;text-align:center}
+#calib .dots{justify-content:center}#calib .dots i{background:rgba(255,255,255,.2)}#calib .dots i.on{background:var(--gold)}
+#c1{font-size:44px;font-weight:800;line-height:1.05;color:#ffe03a;text-shadow:0 3px 0 #000}
+#c2{font-size:22px;font-weight:700;margin-top:10px;line-height:1.3}
+#c2:empty{display:none}
+#hint{color:#ff8a5c;font-weight:800;font-size:20px;margin-top:12px;line-height:1.3}
 #hud{padding:0;pointer-events:none}
 #hud .tb{display:flex;gap:8px;position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);pointer-events:auto}
 #hud .tb button{flex:1;height:70px;border:0;border-radius:18px;background:rgba(255,255,255,.92);font:800 20px Rubik,sans-serif;color:var(--ink)}
@@ -64,15 +67,15 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="gw" class="off"></canvas><canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v17</div>
+<div id="ver">бег · прототип v18</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
-  <div><h1>Бег к кораблю</h1><p class="sub">Корабль рухнул в конце улицы. Беги туда, пока не стало поздно.</p></div>
+  <div><h1>Бег к кораблю</h1><p class="sub">Корабль рухнул в конце улицы. Беги туда!</p></div>
   <div class="sp"></div>
   <div class="card">
-    <p class="rules" id="ruA">🏃 <b>Камера бежит сама</b>, твоя задача — вовремя уворачиваться.<br>↔️ Машина или дерево на пути — <b>шагни влево или вправо</b> всем телом.<br>⬆️ Бревно — <b>подними обе руки вверх</b> или подпрыгни.<br>⬇️ Знак низко над дорогой — <b>присядь</b>.<br>📱 Поставь телефон вертикально на уровне груди и отойди примерно на метр: нужны голова, плечи и руки.</p>
-    <p class="rules" id="ruL">🏃 <b>Беги на месте</b>, легко, как трусцой. Чем чаще шаги, тем быстрее бег.<br>↔️ Машина или дерево на пути — <b>шагни влево или вправо</b>.<br>⬆️ Бревно — <b>подпрыгни на месте</b>, вверх, не вперёд.<br>⏱ На дорогу 90 секунд.<br>📱 Поставь телефон вертикально на уровне пояса и отойди на 2 метра. Убери всё, обо что можно споткнуться.</p>
+    <p class="rules" id="ruA">↔️ Машина — <b>шаг в сторону</b><br>⬆️ Бревно — <b>руки вверх</b><br>⬇️ «ПРИСЯДЬ» — <b>присядь</b><br>📱 Телефон на уровне груди, отойди на метр</p>
+    <p class="rules" id="ruL">🏃 <b>Беги на месте</b>, легко<br>↔️ Машина — <b>шаг в сторону</b><br>⬆️ Бревно — <b>прыжок</b><br>📱 Телефон на уровне пояса, отойди на 2 метра</p>
     <div class="lv"><button class="lvb" id="cLegs">Ноги<small>бег на месте</small></button><button class="lvb" id="cArms">Уклоны<small>камера бежит сама</small></button></div>
     <div class="lv" id="lvRow"><button class="lvb" id="lv1">Лёгкий<small>лёгкий бег на месте</small></button><button class="lvb" id="lv2">Сложный<small>колени высоко</small></button></div>
     <button class="pill hide" id="bMus">🎵 Музыка: вкл</button>
@@ -142,7 +145,7 @@ const LEN=()=>AUTO()?CFG.lenAuto:CFG.len,CHK=()=>AUTO()?260:CHECK;
 
 /* ---------- картинки ---------- */
 const META={fon:{w:1080,h:778,hor:769.9},korabl:{w:2048,h:1080,ax:.4965,ay:.962},doroga:{w:3184,h:2496,center:1590},
-  topol:{ax:.509},fonar:{ax:.849},brevno:{ax:.5},derevo:{ax:.5},mashina1:{ax:.5},mashina2:{ax:.5},mashina3:{ax:.5},mashina4:{ax:.5},znak:{ax:.5},ograda:{ax:.5},oblomok:{ax:.5},konteiner:{ax:.5},balka:{ax:.5}};
+  topol:{ax:.509},fonar:{ax:.849},brevno:{ax:.5},derevo:{ax:.5},mashina1:{ax:.5},mashina2:{ax:.5},mashina3:{ax:.5},mashina4:{ax:.5},znak:{ax:.5,ly:.35,lh:.35},ograda:{ax:.5},oblomok:{ax:.5},konteiner:{ax:.5},balka:{ax:.5,ly:.3,lh:.2}};
 const IMG={};const NAMES=['fon','korabl','doroga','dom0','dom1','dom2','dom3','topol','fonar','brevno','derevo','mashina1','mashina2','mashina3','mashina4','znak','ograda','oblomok','konteiner','balka'];
 const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=4'}))).then(()=>{if(!(GLW.init&&GLW.init()))buildMips()});
 const MIP={};
@@ -386,7 +389,7 @@ let CTRL='legs';try{CTRL=localStorage.getItem('beg_ctrl')==='arms'?'arms':'legs'
 function setCtrl(c){CTRL=c;try{localStorage.setItem('beg_ctrl',c)}catch(e){}$('cLegs').classList.toggle('on',c==='legs');$('cArms').classList.toggle('on',c==='arms');
   $('lvRow').classList.toggle('hide',c==='arms');$('ruA').classList.toggle('hide',c!=='arms');$('ruL').classList.toggle('hide',c==='arms')}
 function setLevel(l){LEVEL=l;try{localStorage.setItem('beg_lvl',l)}catch(e){}$('lv1').classList.toggle('on',l===1);$('lv2').classList.toggle('on',l===2)}
-const CT=[['Встань в кадр целиком','Отойди от телефона метра на два. В кадре нужны голова и ноги до ступней. Постой спокойно'],['Шагни влево','Так я пойму, где лево и где право'],['Вернись на место','Встань туда, где стоял сначала'],['Побеги на месте',''],['Готово!','Беги к кораблю!']];
+const CT=[['Встань в кадр','Отойди на 2 метра. Нужны ноги до ступней'],['Шаг влево',''],['Вернись в центр',''],['Беги на месте',''],['Готово!','Беги к кораблю!']];
 let C=null;
 function beginCalib(){MODE='calib';show('calib');cw.className='wbig';C={k:0,t:0,n:0,ax:0,hold:0,nz:[],pk:[],cur:0,cs:{d:0,h:0,l:0}};IN.flip=false;IN.lane=0;IN.baseX=0;IN.streak=0;
   IN.thr=CTRL==='arms'?ARM.lo:LEVEL===1?DET.thr:DET.thrH;IN.dh=[];IN.duck=false;IN.hx=null;IN.bs=null;IN.bh=null;IN.baseS=null;IN.baseH=null;IN.baseA=null;IN.baseN=null;IN.ang=null;IN.nos=null;IN.mst=null;IN.T=0;IN.sm=null;IN.mab=[];logEv(now_(),'calib',CTRL,LEVEL);calibUI()}
@@ -400,11 +403,11 @@ function calibStep(dt){
     // стоит спокойно: запоминаем середину и то, насколько «дрожат» ноги без бега
     if(IN.feet||(IN.full&&C.t>6)){C.ax+=IN.cx;C.n++;if(C.n>8)C.nz.push(Math.abs(IN.sv))}else{C.ax=0;C.n=0;C.nz=[]}
     if(C.n>=60){IN.baseX=C.ax/C.n;IN.lane=0;const z=C.nz.slice().sort((a,b)=>a-b);IN.noise=z.length?z[Math.floor(z.length*.95)]:0;cnext()}
-    else if(C.t>6)hint(IN.pose?'Не вижу колени. Отойди дальше или поставь телефон ниже, на уровень пояса':'Не вижу тебя. Нужен свет, телефон на уровне пояса');
-    else if(C.t>2.5&&IN.full&&!IN.feet)hint('Отойди чуть дальше, чтобы были видны ступни');
+    else if(C.t>6)hint(IN.pose?'Не вижу колени. Отойди дальше':'Не вижу тебя. Включи свет');
+    else if(C.t>2.5&&IN.full&&!IN.feet)hint('Отойди дальше: не вижу ступни');
   }else if(C.k===1){
     if(IN.pose&&Math.abs(IN.off)>DET.laneOut){C.hold+=dt;if(C.hold>.2){if(IN.off>0)IN.flip=true;IN.lane=-1;cnext()}}else C.hold=0;
-    if(C.t>7)hint('Сделай шаг влево, на полметра');
+    if(C.t>7)hint('Шаг влево, на полметра');
   }else if(C.k===2){
     if(IN.pose&&Math.abs(IN.off)<DET.laneIn){C.hold+=dt;if(C.hold>.3){IN.lane=0;cnext()}}else C.hold=0;
   }else if(C.k===3){
@@ -430,7 +433,7 @@ function calibStep(dt){
    Прыжок — обе руки вверх: кисти выше головы (или ушли за верх кадра) и оба локтя выше плеч.
    В сторону — наклон корпуса (сдвиг головы). Присесть — по-настоящему присесть: плечи резко ниже обычного.
    Всё меряем в ширинах плеч: игрок стоит близко, примерно в метре от телефона. */
-const ARM={pump:false,lo:.25,hi:.8,k:.5,up:.25,jumpUp:.35,laneOut:.62,laneIn:.3,bendA:8,bendN:.15,bendS:.2,duckIn:.7,duckOut:.4,win:2500};
+const ARM={pump:false,lo:.25,hi:.8,k:.5,up:.25,jumpUp:.35,laneOut:.62,laneIn:.3,bendA:8,bendN:.15,bendS:.2,duckIn:.55,duckOut:.35,win:2500};
 function detectArms(now,lm){
   const dt=IN.lastT?clamp((now-IN.lastT)/1000,.005,.25):1/30;IN.lastT=now;
   // видно голову или плечи (при глубоком приседе вблизи плечи уходят за нижний край кадра — тогда хватает головы)
@@ -475,11 +478,11 @@ function detectArms(now,lm){
   const upI=(w,e)=>shOk&&(Y(w)<ny-ARM.up*U||lm[w].y<.03)&&Y(e)<sy;
   const upL=upI(15,13),upR=upI(16,14);
   IN.upT=upL&&upR?IN.upT+dt:0;
-  if(IN.jarm&&(IN.upT>.08||-drop>ARM.jumpUp)&&now-IN.jumpT>600){IN.jarm=false;IN.jumpT=now;IN.fx.j=now;logEv(now,'jump',IN.upT>.08?'руки':'прыжок');onJump()}
+  if(IN.jarm&&(IN.upT>.04||-drop>ARM.jumpUp)&&now-IN.jumpT>500){IN.jarm=false;IN.jumpT=now;IN.fx.j=now;logEv(now,'jump',IN.upT>.04?'руки':'прыжок');onJump()}
   else if(!IN.jarm&&!upL&&!upR&&-drop<.15)IN.jarm=true;
   // шаг в сторону. По записям игрока: при шаге всё тело уходит целиком — плечи ровные, голова над плечами, таз вместе с плечами.
   // При наклоне линия плеч косая (10–36°), голова уходит дальше плеч, а таз стоит. Поэтому меряем позу, а не только расстояние.
-  const hipOk=inF(lm[23])&&inF(lm[24]),kx=Math.min(1,dt*7),sm=(o,v)=>o==null?v:o+(v-o)*kx;
+  const hipOk=inF(lm[23])&&inF(lm[24]),kx=Math.min(1,dt*14),sm=(o,v)=>o==null?v:o+(v-o)*kx;
   const smx=shOk?(X(11)+X(12))/2:X(0);
   IN.bs=sm(IN.bs,(smx-cxF)/U);
   if(hipOk)IN.bh=sm(IN.bh,((X(23)+X(24))/2-cxF)/U);
@@ -506,30 +509,30 @@ function detectArms(now,lm){
   }
   if(L!==IN.lane){IN.lane=L;IN.fx.ln=now;logEv(now,'lane',L,+o.toFixed(2));onLane(L)}
   // присед: держится, пока игрок сидит
-  IN.dkT=drop>ARM.duckIn&&IN.upT===0&&now-IN.jumpT>600?(IN.dkT||0)+dt:0;
-  if(!IN.duck&&IN.dkT>.1){IN.duck=true;IN.fx.d=now;logEv(now,'duck');onDuck()}
+  IN.dkT=drop>ARM.duckIn&&IN.upT===0&&now-IN.jumpT>500?(IN.dkT||0)+dt:0;
+  if(!IN.duck&&IN.dkT>.04){IN.duck=true;IN.fx.d=now;logEv(now,'duck');onDuck()}
   else if(IN.duck&&drop<ARM.duckOut){IN.duck=false;logEv(now,'up')}
 }
 // калибровка для рук
-const CTA=[['Встань перед телефоном','Отойди примерно на метр: в кадре нужны голова, плечи и руки. Постой спокойно'],['Шагни влево','Настоящий шаг всем телом, не наклон. Так я пойму, где лево и где право'],['Выпрямись','Встань ровно, как в начале'],['Подними обе руки вверх','Так ты будешь прыгать через брёвна. Можно и просто подпрыгнуть'],['Присядь','Как на стул. Так ты будешь проходить под знаками'],['Готово!','Камера побежит сама. Уворачивайся!']];
+const CTA=[['Встань в кадр','Отойди на метр'],['Шаг влево','Всем телом'],['Вернись в центр',''],['Руки вверх!','Это прыжок'],['Присядь!',''],['Готово!','Уворачивайся!']];
 function calibStepArms(dt){
   C.t+=dt;
   if(C.k===0){
     if(IN.full){C.ax+=IN.cx;C.n++;if(C.n>8)C.nz.push(Math.abs(IN.sv))}else{C.ax=0;C.n=0;C.nz=[]}
     if(C.n>=60){IN.baseX=C.ax/C.n;IN.baseS=IN.bs;IN.baseH=IN.bh;IN.baseA=IN.ang;IN.baseN=IN.nos;IN.lane=0;const z=C.nz.slice().sort((a,b)=>a-b);IN.noise=z.length?z[Math.floor(z.length*.95)]:0;cnext()}
-    else if(C.t>5)hint(IN.pose?'Не вижу руки. Отойди чуть дальше или поставь телефон на уровень груди':'Не вижу тебя. Нужен свет, телефон на уровне груди');
+    else if(C.t>5)hint(IN.pose?'Не вижу руки. Отойди дальше':'Не вижу тебя. Включи свет');
   }else if(C.k===1){
     if(IN.pose&&!IN.bent&&Math.abs(IN.off)>ARM.laneOut){C.hold+=dt;if(C.hold>.2){if(IN.off>0)IN.flip=true;IN.lane=-1;cnext()}}else C.hold=0;
-    if(C.t>7)hint('Сделай шаг влево всем телом, наклона корпуса мало');
+    if(C.t>7)hint('Шагни ногами, не наклоняйся');
   }else if(C.k===2){
     if(IN.pose&&Math.abs(IN.pos)<ARM.laneIn){C.hold+=dt;if(C.hold>.3){IN.lane=0;cnext()}}else C.hold=0;
   }else if(C.k===3){
     if(IN.upT>.08||IN.rise>ARM.jumpUp){cnext();snd('good');return}
-    if(C.t>6)hint('Обе руки над головой, как будто сдаёшься. Или подпрыгни');
+    if(C.t>6)hint('Обе руки над головой');
     if(C.t>25)cnext();
   }else if(C.k===4){
     if(IN.duck){cnext();snd('good');return}
-    if(C.t>6)hint('Присядь глубже, как будто садишься на стул');
+    if(C.t>6)hint('Ниже, как на стул');
     if(C.t>25)cnext();
   }else if(C.t>1.1){startRun()}
 }
@@ -539,9 +542,9 @@ let G=null;
 function mkObst(){const L=AUTO()?OBST_AUTO:OBST;return L.map(o=>Object.assign({},o,{done:false,cleared:false,warned:false}))}
 function onDuck(){
   if(MODE!=='run'||!G||G.end)return;
-  if(G.tut&&G.tut.type==='duck'){const o=G.tut.o;o.cleared=true;o.pend=true;G.tut=null;G.boost=1.5;if(AUTO())G.v=autoV();G.started=true;say('ОТЛИЧНО!','good');snd('good');return}
+  if(G.tut&&G.tut.type==='duck'){const o=G.tut.o;o.cleared=true;G.tut=null;G.boost=1.5;if(AUTO())G.v=autoV();G.duckF=Math.max(G.duckF||0,airFor(o)-.1);G.started=true;say('ОТЛИЧНО!','good');snd('good');return}
   // знак впереди близко: присед засчитан, камера пройдёт под ним
-  for(const o of G.ob)if(!o.done&&!o.cleared&&o.t==='duck'){if(o.z-G.dist<G.v*1.6+4){o.cleared=true;o.pend=true}break}
+  for(const o of G.ob)if(!o.done&&!o.cleared&&o.t==='duck'){if(o.z-G.dist<Math.max(G.v,AUTO()?autoV():0)*1.6+4){o.cleared=true;G.duckF=Math.max(G.duckF||0,airFor(o)-.1)}break}
 }
 // «Уклоны»: камера бежит сама, игрок только уворачивается, прыгает и приседает
 const AUTO=()=>IN.src==='cam'&&CTRL==='arms';
@@ -568,16 +571,19 @@ function onStep(now,i){
   }
   if(MODE==='run'&&G&&!G.end){snd('step');const k=Math.round(G.ph/Math.PI)*Math.PI;G.ph+=(k-G.ph)*.35;if(!G.started){G.started=true}}
 }
-function hop(){if(G.jt<0){G.jt=0;snd('jump')}}
+function hop(d){d=d||.7;if(G.jt<0){G.jt=0;G.jd=d;snd('jump')}else G.jd=Math.max(G.jd,Math.min(G.jt+d,G.jt+1.8))}
+function airFor(o){const v=Math.max(G.v,AUTO()?autoV():3);return clamp((o.z-G.dist)/v+.35,.7,1.8)}
+function jumpH(t,d){const up=.18,dn=.3;return t<up?1.15*Math.sin(Math.PI/2*t/up):t>d-dn?1.15*Math.cos(Math.PI/2*clamp((t-(d-dn))/dn,0,1)):1.15}
 function onJump(){
   if(MODE!=='run'||!G||G.end)return;
-  if(G.tut&&G.tut.type==='jump'){G.jumps++;const o=G.tut.o;o.cleared=true;o.pend=true;G.tut=null;G.auto=IN.src==='cam'?0:2.4;G.boost=1.5;if(AUTO())G.v=autoV();G.started=true;say('ОТЛИЧНО!','good');snd('good');return}
+  if(G.tut&&G.tut.type==='jump'){G.jumps++;const o=G.tut.o;o.cleared=true;G.tut=null;G.auto=IN.src==='cam'?0:2.4;G.boost=1.5;if(AUTO())G.v=autoV();G.started=true;hop(airFor(o));say('ОТЛИЧНО!','good');snd('good');return}
   // бревно впереди и до него не дальше ~1 секунды бега: прыжок засчитан, камера подпрыгнет прямо у бревна
   let lg=null;for(const o of G.ob)if(!o.done&&o.t==='log'&&!o.cleared){lg=o;break}
   // с камерой прыжок нужен только у бревна: случайное подпрыгивание на бегу не дёргает картинку
-  if(IN.src==='cam'&&(!lg||lg.z-G.dist>30))return;
+  // в «Уклонах» камера прыгает всегда и сразу; при беге ногами — только у бревна (подпрыгивание на бегу не дёргает картинку)
+  if(IN.src==='cam'&&!AUTO()&&(!lg||lg.z-G.dist>30))return;
   G.jumps++;
-  if(lg&&lg.z-G.dist<G.v*CFG.jumpWin+3.5){lg.cleared=true;lg.pend=true;if(lg.z-G.dist<3.4)hop()}
+  if(lg&&lg.z-G.dist<Math.max(G.v,AUTO()?autoV():0)*CFG.jumpWin+3.5){lg.cleared=true;hop(airFor(lg))}   // бревно близко: висим в воздухе, пока оно не пройдёт под нами
   else hop();
 }
 function onLane(L){
@@ -591,7 +597,7 @@ function stepRun(dt){
   if(G.end){G.endT+=dt;G.v*=Math.pow(.2,dt);G.dist+=G.v*dt;if(G.endT>2.6)finish();return}
   // камера на месте?
   const lost=IN.src==='cam'&&(CTRL==='arms'?(!IN.pose&&!IN.duck):(!IN.pose||!IN.full));
-  G.duckF=Math.max(0,(G.duckF||0)-dt);G.duckA=(G.duckA||0)+((((IN.src==='cam'&&CTRL==='arms'&&IN.duck)||G.duckF>0)?1:0)-(G.duckA||0))*Math.min(1,dt*10);
+  G.duckF=Math.max(0,(G.duckF||0)-dt);{const dk=((IN.src==='cam'&&CTRL==='arms'&&IN.duck)||G.duckF>0)?1:0;G.duckA=(G.duckA||0)+(dk-(G.duckA||0))*Math.min(1,dt*(dk?24:14))}
   IN.lostT=lost?IN.lostT+dt:0;
   // темп бега -> скорость
   if(IN.src==='cam')cadDecay(dt);
@@ -616,9 +622,9 @@ function stepRun(dt){
   if(!AUTO()&&G.v<.3&&G.started&&!G.tut&&G.stumble<=0)G.idleT+=dt;else G.idleT=0;
   G.dist+=G.v*dt;
   // прыжок камеры
-  if(G.jt>=0){G.jt+=dt;if(G.jt>.7){G.jt=-1;snd('land')}}
+  if(G.jt>=0){G.jt+=dt;if(G.jt>(G.jd||.7)){G.jt=-1;snd('land')}}
   // полоса
-  const tx=G.lane*CFG.lane;G.cvx+=((tx-G.camX)*38-G.cvx*11)*dt;G.camX+=G.cvx*dt;
+  const tx=G.lane*CFG.lane;G.cvx+=((tx-G.camX)*300-G.cvx*32)*dt;G.camX+=G.cvx*dt;          // за ~0.2 с на новой полосе
   // препятствия
   for(const o of G.ob){
     if(o.done)continue;const rz=o.z-G.dist;
@@ -758,8 +764,20 @@ function drawSprite(s,dist,camX){
   if(!s.ns){cx.fillStyle='rgba(15,15,20,.42)';cx.beginPath();cx.ellipse(sx,sy,Math.max(4,(s.img==='fonar'?.5*F/rz:wpx*.52)),Math.max(2,(s.img==='fonar'?.12:.16)*F/rz*(s.w?Math.min(1.5,s.w*.5):1.4)),0,0,Math.PI*2);cx.fill()}
   if(s.flip){cx.save();cx.translate(sx,0);cx.scale(-1,1);cx.drawImage(im,-(1-axx)*wpx,sy-hpx,wpx,hpx);cx.restore()}
   else cx.drawImage(im,sx-axx*wpx,sy-hpx,wpx,hpx);
+  if(s.lbl){const L=lblRect(s,sx,sy,wpx,hpx);cx.drawImage(LBL||(LBL=mkLabel()),L.x,L.y,L.w,L.h)}
   cx.globalAlpha=1;
 }
+// табличка «ПРИСЯДЬ» на балке и знаке: жёлтая, с чёрной рамкой и стрелками вниз
+let LBL=null;
+function mkLabel(){
+  const c=document.createElement('canvas');c.width=640;c.height=180;const g=c.getContext('2d');
+  const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+  rr(8,8,624,164,34);g.fillStyle='#111';g.fill();rr(20,20,600,140,26);g.fillStyle='#ffd51c';g.fill();
+  g.fillStyle='#111';for(const cx0 of[82,558]){g.beginPath();g.moveTo(cx0-40,52);g.lineTo(cx0+40,52);g.lineTo(cx0,128);g.closePath();g.fill()}
+  let fz=88;g.font='800 '+fz+'px Rubik,Arial,sans-serif';const tw=g.measureText('ПРИСЯДЬ').width;if(tw>370){fz=Math.floor(fz*370/tw);g.font='800 '+fz+'px Rubik,Arial,sans-serif'}g.textAlign='center';g.textBaseline='middle';g.fillText('ПРИСЯДЬ',320,96);
+  return c;
+}
+function lblRect(s,sx,sy,wpx,hpx){const M=META[s.img]||{},h=wpx*.115,w=h*640/180,cy=sy-hpx+hpx*(M.ly||.3);return{x:sx-w/2,y:cy-h/2,w,h}}
 /* ---------- WebGL: дорога и стены домов в настоящей перспективе ----------
    Видеочип сам натягивает картинку на дорогу и стены с мипмапами и анизотропной
    фильтрацией: без полос и «лесенки». Если WebGL нет — старая отрисовка полосами. */
@@ -775,13 +793,13 @@ const GLW=(function(){
     'void main(){float z=aP.z;gl_Position=vec4(uPr.z*z+uPr.x*aP.x,uPr.w*z+uPr.y*aP.y,z*1.0004-0.40008,z);vT=aT;vZ=z;vPy=0.0;}';
   const VS2='attribute vec3 aP;attribute vec2 aT;uniform vec2 uSz;varying vec2 vT;varying float vZ;varying float vPy;'+
     'void main(){gl_Position=vec4(aP.x/uSz.x*2.0-1.0,1.0-aP.y/uSz.y*2.0,0.0,1.0);vT=aT;vZ=0.0;vPy=aP.y;}';
-  const FS=HP+'uniform sampler2D uTex;uniform vec4 uCol;uniform vec2 uFade;uniform vec2 uDk;varying vec2 vT;varying float vZ;varying float vPy;'+
-    'void main(){vec4 c=texture2D(uTex,vT)*uCol;c*=clamp((uFade.y-vZ)/(uFade.y-uFade.x),0.0,1.0);'+
+  const FS=HP+'uniform sampler2D uTex;uniform vec4 uCol;uniform vec2 uFade;uniform vec2 uDk;uniform float uSil;varying vec2 vT;varying float vZ;varying float vPy;'+
+    'void main(){vec4 tx=texture2D(uTex,vT);vec4 c=uSil>0.5?vec4(uCol.rgb,1.0)*tx.a*uCol.a:tx*uCol;c*=clamp((uFade.y-vZ)/(uFade.y-uFade.x),0.0,1.0);'+
     'if(vPy>uDk.y)c.rgb=c.rgb*(1.0-uDk.x)+vec3(.047,.055,.094)*uDk.x*c.a;gl_FragColor=c;}';
   function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o}
   function prog(vs,fs){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));
     gl.bindAttribLocation(p,0,'aP');gl.bindAttribLocation(p,1,'aT');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
-    const u={};for(const n of['uPr','uSz','uTex','uCol','uFade','uDk'])u[n]=gl.getUniformLocation(p,n);return{p,u}}
+    const u={};for(const n of['uPr','uSz','uTex','uCol','uFade','uDk','uSil'])u[n]=gl.getUniformLocation(p,n);return{p,u}}
   let P3,P2;try{P3=prog(VS3,FS);P2=prog(VS2,FS)}catch(e){console.warn('GL',e);return R}
   const AN=gl.getExtension('EXT_texture_filter_anisotropic')||gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic')||gl.getExtension('MOZ_EXT_texture_filter_anisotropic');
   const ANMAX=AN?Math.min(8,gl.getParameter(AN.MAX_TEXTURE_MAX_ANISOTROPY_EXT)||1):1;
@@ -803,16 +821,18 @@ const GLW=(function(){
       for(const n of NAMES){if(n==='finish'||!IMG[n])continue;TX[n]=upload(IMG[n],n==='doroga',n==='doroga'||n.startsWith('dom'))}
       const w=document.createElement('canvas');w.width=w.height=4;const wg=w.getContext('2d');wg.fillStyle='#fff';wg.fillRect(0,0,4,4);TX.white=upload(w,false,false);
       const e=document.createElement('canvas');e.width=128;e.height=64;const eg=e.getContext('2d');eg.fillStyle='#fff';eg.beginPath();eg.ellipse(64,32,62,30,0,0,Math.PI*2);eg.fill();TX.ell=upload(e,false,false);
+      TX.lbl=upload(mkLabel(),false,false);
+      if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{try{if(R.ok){TX.lbl=upload(mkLabel(),false,false)}LBL=null}catch(e){}});
       if(gl.getError()!==gl.NO_ERROR&&gl.isContextLost())return false;
       R.ok=R.ready=true;R.cv.classList.remove('off');return true;
     }catch(e){console.warn('GL init',e);R.ok=false;return false}
   };
   R.cv.addEventListener('webglcontextlost',e=>{e.preventDefault();if(R.ok){R.ok=false;R.cv.classList.add('off');buildMips()}});
-  const BUF=gl.createBuffer();let V=new Float32Array(5*6*256),nv=0;const DL=[];
+  const BUF=gl.createBuffer();let V=new Float32Array(5*6*256),nv=0;const DL=[];let SIL=0;
   function quad(p,t,col,fade,dk,a,b,c,d){ // a..d: [x,y,z,u,v], обход a-b-c-d
     if(!t)return;if((nv+6)*5>V.length){const n=new Float32Array(V.length*2);n.set(V);V=n}
     const o=nv;for(const q of[a,b,c,a,c,d]){V.set(q,nv*5);nv++}
-    DL.push({p,t,col,fade,dk,o,n:6});
+    DL.push({p,t,col,fade,dk,o,n:6,sil:SIL});
   }
   const NOF=[1e5,1e5+1],NOD=[0,1e9];
   function rect2(t,x,y,w,h,col,u0,v0,u1,v1,dk){quad(P2,t,col,NOF,dk||NOD,[x,y,0,u0,v0],[x+w,y,0,u1,v0],[x+w,y+h,0,u1,v1],[x,y+h,0,u0,v1])}
@@ -867,7 +887,13 @@ const GLW=(function(){
       const rx=Math.max(4,s.img==='fonar'?.5*F/rz:wpx*.52),ry=Math.max(2,(s.img==='fonar'?.12:.16)*F/rz*(s.w?Math.min(1.5,s.w*.5):1.4)),sa=.42*a;
       if(!s.ns)rect2(TX.ell,sx-rx,sy-ry,rx*2,ry*2,[15/255*sa,15/255*sa,20/255*sa,sa],0,0,1,1);
       const x0=sx-axx*wpx;
-      if(s.flip)rect2(t,x0,sy-hpx,wpx,hpx,pa(a),1,0,0,1);else rect2(t,x0,sy-hpx,wpx,hpx,pa(a),0,0,1,1);
+      if(s.lbl){// препятствие «присядь»: мигающий жёлтый контур, картинка ярче, табличка ПРИСЯДЬ
+        const r=Math.max(2.5,wpx*.009),pu=.6+.4*Math.sin(now_()/1000*9),ca=.95*a*pu;SIL=1;
+        for(let k=0;k<8;k++){const an=k*Math.PI/4;rect2(t,x0+Math.cos(an)*r,sy-hpx+Math.sin(an)*r,wpx,hpx,[1,.88,.12,ca],0,0,1,1)}SIL=0;
+        rect2(t,x0,sy-hpx,wpx,hpx,[1.3*a,1.3*a,1.3*a,a],0,0,1,1);
+        const L=lblRect(s,sx,sy,wpx,hpx);rect2(TX.lbl,L.x,L.y,L.w,L.h,pa(a),0,0,1,1);
+      }
+      else if(s.flip)rect2(t,x0,sy-hpx,wpx,hpx,pa(a),1,0,0,1);else rect2(t,x0,sy-hpx,wpx,hpx,pa(a),0,0,1,1);
     }
     // вывод
     gl.viewport(0,0,cw,ch);gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -879,7 +905,7 @@ const GLW=(function(){
     for(const d of DL){
       if(d.p!==cur){cur=d.p;gl.useProgram(cur.p);gl.uniform1i(cur.u.uTex,0);
         if(cur===P3)gl.uniform4f(cur.u.uPr,2*F/W,2*F/H,2*CX/W-1,1-2*HOR/H);else gl.uniform2f(cur.u.uSz,W,H)}
-      gl.bindTexture(gl.TEXTURE_2D,d.t);gl.uniform4fv(cur.u.uCol,d.col);gl.uniform2fv(cur.u.uFade,d.fade);gl.uniform2fv(cur.u.uDk,d.dk);
+      gl.bindTexture(gl.TEXTURE_2D,d.t);gl.uniform4fv(cur.u.uCol,d.col);gl.uniform2fv(cur.u.uFade,d.fade);gl.uniform2fv(cur.u.uDk,d.dk);gl.uniform1f(cur.u.uSil,d.sil);
       gl.drawArrays(gl.TRIANGLES,d.o,d.n);
     }
     return true;
@@ -890,15 +916,15 @@ const GLW=(function(){
 let CAMR=0;
 function drawWorld(){
   const dist=G?G.dist:0,camX=G?G.camX+(G?Math.min(1,G.v/5)*.06*Math.sin(G.ph):0):0;
-  const jumpH=G&&G.jt>=0?1.15*Math.sin(Math.PI*Math.min(1,G.jt/.7)):0;
+  const jH=G&&G.jt>=0?jumpH(G.jt,G.jd||.7):0;
   const amp=G?Math.min(1,G.v/5):0;
   const bob=G?-.055*amp*Math.cos(2*G.ph):0;
-  EYEc=CFG.eye+jumpH+bob-(G?(G.duckA||0)*1.3:0);
+  EYEc=CFG.eye+jH+bob-(G?(G.duckA||0)*1.3:0);
   CAMR=G?Math.min(1,G.v/5)*.06*Math.sin(G.ph):0;
   const sp=decor(dist,dist+140);
   if(G)for(const o of G.ob){if(o.done&&o.z-dist<1.2)continue;
     if(o.t==='log')sp.push({img:o.img||'brevno',x:0,z:o.z,w:o.w||6.0});
-    else if(o.t==='duck')sp.push({img:o.img||'znak',x:0,z:o.z,w:o.w||9.35,ns:true,near:.65});
+    else if(o.t==='duck')sp.push({img:o.img||'znak',x:0,z:o.z,w:o.w||9.35,ns:true,near:.65,lbl:1});
     else sp.push({img:o.img,x:(o.xc!=null?o.xc:o.lane)*CFG.lane,z:o.z,w:o.w});}
   sp.sort((a,b)=>b.z-a.z);SHREL=shipZ()-dist;
   if(GLW.ok&&GLW.ready&&GLW.frame(dist,camX,sp)){
@@ -935,7 +961,7 @@ function arrow(x,y,fs,dir){
   cx.lineJoin='round';cx.lineWidth=fs*.22;cx.strokeStyle='#000';cx.stroke();cx.lineWidth=fs*.09;cx.strokeStyle='#fff6c8';cx.stroke();
   const g=cx.createLinearGradient(-hh/2,-hh/2,hh/2,hh/2);g.addColorStop(0,'#fff');g.addColorStop(.45,'#ffe62e');g.addColorStop(1,'#ff7a00');cx.fillStyle=g;cx.fill();cx.restore();
 }
-function plate(text,y,size){cx.font='700 '+size+'px Rubik,sans-serif';cx.textAlign='center';cx.textBaseline='middle';const w=cx.measureText(text).width+28;cx.fillStyle='rgba(10,10,20,.62)';rrect(W/2-w/2,y-size*.85,w,size*1.7,size*.85);cx.fill();cx.fillStyle='#fff';cx.fillText(text,W/2,y)}
+function plate(text,y,size){cx.font='800 '+size+'px Rubik,sans-serif';cx.textAlign='center';cx.textBaseline='middle';const w=cx.measureText(text).width+28;cx.fillStyle='rgba(10,8,24,.85)';rrect(W/2-w/2,y-size*.85,w,size*1.7,size*.85);cx.fill();cx.lineWidth=3;cx.strokeStyle='#ffd24a';cx.stroke();cx.fillStyle='#ffe03a';cx.fillText(text,W/2,y)}
 function rrect(x,y,w,h,r){cx.beginPath();if(cx.roundRect)cx.roundRect(x,y,w,h,r);else cx.rect(x,y,w,h)}
 function hintZone(){const bottom=IN.src==='demo'?H-96:H-20;return{y:HOR+(bottom-HOR)*.62,bottom}}
 function drawHints(){
@@ -943,13 +969,13 @@ function drawHints(){
   const Z=hintZone(),blink=(G.t*3.2)%1<.62;
   let text=null,dirs=[],sub=null;
   if(G.tut){
-    if(G.tut.type==='jump'){text='ПРЫГАЙ!';dirs=['u'];sub=IN.src==='demo'?'Нажми «Прыжок»':IN.src==='cam'&&CTRL==='arms'?'Подними обе руки вверх или подпрыгни':'Подпрыгни на месте, вверх'}
-    else if(G.tut.type==='duck'){text='ПРИСЯДЬ!';dirs=['d'];sub='Присядь, как на стул'}
-    else{text='В СТОРОНУ!';dirs=['l','r'];sub=IN.src==='demo'?'Нажми ← или →':IN.src==='cam'&&CTRL==='arms'?'Шагни в сторону всем телом':'Шагни влево или вправо'}
-  }else if(!G.started){text=IN.src==='cam'&&CTRL==='arms'?'МАШИ РУКАМИ!':'БЕГИ НА МЕСТЕ!';sub=IN.src==='demo'?'Нажми любую кнопку':IN.src==='cam'&&CTRL==='arms'?'Как при беге: левая, правая':'Беги легко, переставляй ноги'}
-  else if(G.idleT>1.6){text='БЕГИ!';sub=IN.src==='cam'&&CTRL==='arms'?'Маши руками чаще':'Переставляй ноги чаще'}
+    if(G.tut.type==='jump'){text=AUTO()?'РУКИ ВВЕРХ!':'ПРЫГАЙ!';dirs=['u'];sub=IN.src==='demo'?'Нажми «Прыжок»':null}
+    else if(G.tut.type==='duck'){text='ПРИСЯДЬ!';dirs=['d']}
+    else{text='ШАГ В СТОРОНУ!';dirs=['l','r'];sub=IN.src==='demo'?'Нажми ← или →':null}
+  }else if(!G.started){text='БЕГИ НА МЕСТЕ!';sub=IN.src==='demo'?'Нажми любую кнопку':null}
+  else if(G.idleT>1.6){text='БЕГИ!'}
   if(!text)return;
-  const fs=fitSize(text,Math.round(W*.13),W*.8);
+  const fs=fitSize(text,Math.round(W*.15),W*.92);
   if(blink||G.tut){
     if(dirs.length===1&&(dirs[0]==='u'||dirs[0]==='d')){arrow(W/2,Z.y-fs*1.35,fs*.9,dirs[0]);juicy(text,W/2,Z.y,fs,'go',.3)}
     else if(dirs.length===2){juicy(text,W/2,Z.y,fs,'go',.3);arrow(W*.2,Z.y-fs*1.3,fs*.75,'l');arrow(W*.8,Z.y-fs*1.3,fs*.75,'r')}
@@ -993,8 +1019,8 @@ function drawRun(){
     const shk=G.msgK==='bad'&&G.msgAge<.35?(Math.random()-.5)*fs*.12:0;
     juicy(G.msg,W/2+shk,y,fs,G.msgK,G.msgAge);cx.restore();
   }
-  if(IN.src==='cam'&&CTRL==='legs'&&!G.end&&IN.lostT<=.5&&IN.full&&!IN.feet){IN.nfT=(IN.nfT||0)+1/60;if(IN.nfT>1.2)plate('Не вижу ступни — отойди чуть дальше',H*.5,Math.round(clamp(W*.045,15,20)))}else IN.nfT=0;
-  if(IN.src==='cam'&&IN.lostT>.5&&!G.end){plate(CTRL==='arms'?'Не вижу тебя — встань перед телефоном':IN.pose?'Не вижу колени — отойди дальше':'Не вижу тебя — встань в кадр',H*.5,Math.round(clamp(W*.05,16,22)))}
+  if(IN.src==='cam'&&CTRL==='legs'&&!G.end&&IN.lostT<=.5&&IN.full&&!IN.feet){IN.nfT=(IN.nfT||0)+1/60;if(IN.nfT>1.2)plate('Отойди дальше: не вижу ступни',H*.5,Math.round(clamp(W*.055,18,24)))}else IN.nfT=0;
+  if(IN.src==='cam'&&IN.lostT>.5&&!G.end){plate(CTRL==='arms'?'Встань в кадр!':IN.pose?'Отойди дальше: не вижу колени':'Встань в кадр!',H*.5,Math.round(clamp(W*.065,20,28)))}
 }
 function drawFinish(a,zoom){const im=IMG.finish;if(!im)return;const s=Math.max(W/im.width,H/im.height)*zoom,w=im.width*s,h=im.height*s;cx.globalAlpha=a;cx.drawImage(im,(W-w)/2,(H-h)*.5,w,h);cx.globalAlpha=1}
 let WON=false;
@@ -1028,7 +1054,7 @@ $('bMenu').onclick=()=>{stopCam();musStop();MODE='start';G=null;show('start')};
 $('bMus').onclick=e=>{e.preventDefault();musToggle()};
 // запись движений: по ней можно точно подстроить распознавание под конкретного игрока и телефон
 $('bLog').onclick=async()=>{
-  const d={v:'beg v17',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
+  const d={v:'beg v18',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
     res:G?{dist:+G.dist.toFixed(1),hits:G.hits,jumps:G.jumps,end:G.end}:null};
   const txt=JSON.stringify(d),name='beg_dvizheniya_'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.txt';
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}

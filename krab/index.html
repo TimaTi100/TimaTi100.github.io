@@ -26,8 +26,8 @@ html,body{height:100%;overflow:hidden;background:#1b2a3a;color:var(--ink);font-f
 .bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
 h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10px rgba(0,0,0,.6)}
 .sub{font-size:17px;font-weight:500;margin-top:10px;color:#fff;line-height:1.35;text-shadow:0 2px 6px rgba(0,0,0,.8)}
-.rules{font-size:16px;line-height:1.45;margin-bottom:14px}
-.rules b{font-weight:800}
+.rules{font-size:20px;font-weight:700;line-height:1.55;margin-bottom:12px;background:#1a1230;color:#fff;border-radius:16px;padding:12px 14px}
+.rules b{font-weight:800;color:#ffe03a}
 #ver{position:fixed;left:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);z-index:7;font:500 11px Rubik,sans-serif;color:rgba(255,255,255,.75);text-shadow:0 1px 3px #000;pointer-events:none}
 
 #cw{position:fixed;z-index:6;border:4px solid var(--red);border-radius:22px;overflow:hidden;background:#000;aspect-ratio:3/4}
@@ -44,9 +44,12 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 .dots{display:flex;gap:8px;margin-bottom:12px}
 .dots i{width:34px;height:7px;border-radius:4px;background:rgba(26,18,48,.18)}
 .dots i.on{background:var(--red)}
-#c1{font-size:32px;font-weight:800;line-height:1.05}
-#c2{font-size:18px;margin-top:8px;line-height:1.35}
-#hint{color:var(--red);font-weight:700;font-size:16px;margin-top:10px}
+#calib .card{background:rgba(14,10,30,.94);border:3px solid var(--gold);color:#fff;text-align:center}
+#calib .dots{justify-content:center}#calib .dots i{background:rgba(255,255,255,.2)}#calib .dots i.on{background:var(--gold)}
+#c1{font-size:44px;font-weight:800;line-height:1.05;color:#ffe03a;text-shadow:0 3px 0 #000}
+#c2{font-size:22px;font-weight:700;margin-top:10px;line-height:1.3}
+#c2:empty{display:none}
+#hint{color:#ff8a5c;font-weight:800;font-size:20px;margin-top:12px;line-height:1.3}
 
 #hud{padding:0;pointer-events:none}
 #hud .tb{display:flex;gap:8px;position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);pointer-events:auto}
@@ -60,14 +63,14 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">прототип v7</div>
+<div id="ver">бой · прототип v8</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
-  <div><h1>Бой с крабом</h1><p class="sub">Монстры вышли на улицы. Первый противник — краб. Бей его руками, уходи от клешни.</p></div>
+  <div><h1>Бой с крабом</h1><p class="sub">Первый монстр — краб. Бей и уворачивайся!</p></div>
   <div class="sp"></div>
   <div class="card">
-    <p class="rules">🥊 Встань в <b>стойку боксёра</b>: кулаки у подбородка.<br>👊 <b>Бей прямым</b> в сторону телефона и возвращай кулак к подбородку: один взмах — один удар. 20 попаданий — и краб в нокауте.<br>↔️ Когда краб <b>замахнулся клешнёй</b>, наклонись в другую сторону или присядь.<br>❤️ У тебя 5 жизней.<br>📱 Поставь телефон вертикально на уровне груди и отойди на 1,5–2 метра.</p>
+    <p class="rules">🥊 Кулаки у подбородка<br>👊 Бей прямым — <b>20 ударов</b><br>↔️ Клешня поднялась — <b>наклонись</b><br>📱 Телефон на уровне груди, отойди на 1,5 метра</p>
     <button class="big" id="bCam">Поехали</button>
     <button class="link" id="bDemo">Попробовать без камеры (пальцем)</button>
   </div>
@@ -91,7 +94,7 @@ const MP=window.MP_BASE||'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0
 const MODEL=window.MODEL_URL||'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
 /* ---------- настройки боя (первый, лёгкий враг) ---------- */
-const CFG={guardY:.55,downY:.9,punchV:2.4,hp:20,lives:5,firstAtk:3.2,gapMin:3.0,gapMax:4.6,windup:1.05,f1:.10,f2:.17,f3:.13,recover:.35,lean:.36,duck:.42};
+const CFG={guardY:.55,downY:.9,punchV:1.8,hp:20,lives:5,firstAtk:2.2,gapMin:1.5,gapMax:2.6,windup:.75,windup2:.55,combo:.4,f1:.07,f2:.12,f3:.09,recover:.22,lean:.36,duck:.42};
 
 /* ---------- картинки ---------- */
 const IMG={};const NAMES=['fon','stoika','zamakh','udar1','udar2','udar3','zamakhR','udar1R','udar2R','udar3R','nokaut'];
@@ -139,10 +142,35 @@ async function fetchP(url,onp){
   const out=new Uint8Array(got);let o=0;for(const c of ch){out.set(c,o);o+=c.length}return out;
 }
 function progL(f,g){$('lbar').style.width=(f?f*100:Math.min(95,g/60000))+'%';$('lp').textContent='Загружаю распознавание движений: '+(f?Math.round(f*100)+'%':(g/1048576).toFixed(1)+' МБ')}
+const WK_SRC=`var exports={},module={exports:exports};let lm=null;
+onmessage=async e=>{const d=e.data;
+ if(d.t==='init'){try{const src=await (await fetch(d.mp+'/vision_bundle.cjs')).text();importScripts(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+   const M=exports.PoseLandmarker?exports:module.exports,fs=await M.FilesetResolver.forVisionTasks(d.mp+'/wasm');
+   const opt=dl=>({baseOptions:{modelAssetBuffer:new Uint8Array(d.buf),delegate:dl},runningMode:'VIDEO',numPoses:1});
+   try{lm=await M.PoseLandmarker.createFromOptions(fs,opt('GPU'))}catch(err){lm=await M.PoseLandmarker.createFromOptions(fs,opt('CPU'))}
+   postMessage({t:'ready'})}catch(err){postMessage({t:'err',m:String(err&&err.message||err)})}}
+ else if(d.t==='frame'){let r=null;try{r=lm.detectForVideo(d.bmp,d.ts)}catch(err){}try{d.bmp.close()}catch(_){}
+   const L=r&&r.landmarks&&r.landmarks[0],WL=r&&r.worldLandmarks&&r.worldLandmarks[0];
+   postMessage({t:'res',ts:d.ts,lm:L?L.map(p=>[p.x,p.y,p.visibility]):null,wl:WL?WL.map(p=>[p.x,p.y,p.z]):null})}};`;
+let WKR=null,wkBusy=false,wkT=0;
+function startWorker(buf){return new Promise((res,rej)=>{
+  WKR=new Worker(URL.createObjectURL(new Blob([WK_SRC],{type:'text/javascript'})));
+  const to=setTimeout(()=>rej(new Error('поток не ответил')),40000);
+  WKR.onmessage=e=>{const d=e.data;
+    if(d.t==='ready'){clearTimeout(to);res()}
+    else if(d.t==='err'){clearTimeout(to);rej(new Error(d.m))}
+    else if(d.t==='res'){wkBusy=false;if(IN.src==='cam')procLm(d.ts,d.lm?d.lm.map(p=>({x:p[0],y:p[1],visibility:p[2]})):null,d.wl?d.wl.map(p=>({x:p[0],y:p[1],z:p[2]})):null)}};
+  WKR.onerror=e=>{clearTimeout(to);rej(new Error(e.message||'ошибка потока'))};
+  WKR.postMessage({t:'init',mp:new URL(MP,location.href).href,buf:buf.buffer},[buf.buffer]);
+})}
 async function loadModel(){
   if(window.__fakeLmk)return window.__fakeLmk;
-  const [mod,buf]=await Promise.all([import(MP+'/vision_bundle.mjs'),fetchP(MODEL,progL)]);
+  const buf=await fetchP(MODEL,progL);
   $('lp').textContent='Запускаю распознавание…';
+  if(window.Worker&&window.createImageBitmap&&!/[?&]nowk=1/.test(location.search)){
+    try{await startWorker(buf.slice());return 'worker'}catch(e){console.warn('распознавание в потоке не запустилось:',e);try{WKR&&WKR.terminate()}catch(_){}WKR=null}
+  }
+  const mod=await import(MP+'/vision_bundle.mjs');
   const fs=await mod.FilesetResolver.forVisionTasks(MP+'/wasm');
   const opt=d=>({baseOptions:{modelAssetBuffer:buf.slice(),delegate:d},runningMode:'VIDEO',numPoses:1});
   try{return await mod.PoseLandmarker.createFromOptions(fs,opt('GPU'))}
@@ -184,11 +212,20 @@ const IN={src:'cam',pose:false,lm:null,flip:false,baseX:.5,noseY0:.3,sw0:100,swH
   dOff:0,dT:0};
 function detect(now){
   if(IN.src!=='cam'||!lmk||vid.readyState<2)return;
+  if(lmk==='worker'){
+    if(wkBusy&&now-wkT>2000)wkBusy=false;
+    if(wkBusy||vid.currentTime===lastVT)return;
+    lastVT=vid.currentTime;wkBusy=true;wkT=now;const ts=now;
+    createImageBitmap(vid).then(b=>WKR.postMessage({t:'frame',bmp:b,ts},[b])).catch(()=>{wkBusy=false});
+    return;
+  }
   if(now-lastDet<30||vid.currentTime===lastVT)return;
   lastDet=now;lastVT=vid.currentTime;
   let r;try{r=lmk.detectForVideo(vid,now)}catch(e){return}
-  const lm=r&&r.landmarks&&r.landmarks[0];
-  IN.wl=r&&r.worldLandmarks&&r.worldLandmarks[0]||null;
+  procLm(now,r&&r.landmarks&&r.landmarks[0],r&&r.worldLandmarks&&r.worldLandmarks[0]);
+}
+function procLm(now,lm,wl){
+  IN.wl=wl||null;
   IN.lm=lm||null;IN.pose=!!(lm&&vis(lm[0],.5)&&vis(lm[11],.5)&&vis(lm[12],.5));
   cw.classList.toggle('ok',IN.pose);drawPv();
   if(!IN.pose){for(const h of IN.H){h.vis=false;h.pw=null}return}
@@ -219,19 +256,19 @@ function detect(now){
     if(wl&&wl[si]&&wl[ei]&&wl[wi]){const S3=wl[si],E3=wl[ei],W3=wl[wi],d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
       const arm=d(S3,E3)+d(E3,W3);h.arm=h.arm?h.arm*.92+arm*.08:arm;ext=d(W3,S3)/h.arm;pos={x:W3.x,y:W3.y,z:W3.z,k:1}}
     else{const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);const arm=d2(s,e)+d2(e,w);h.arm=h.arm?h.arm*.92+arm*.08:arm;ext=d2(w,s)/h.arm;pos={x:w.x*.36,y:w.y*.36,z:0,k:0}}
-    h.ext=h.ext?h.ext*.35+ext*.65:ext;
+    h.ext=h.ext?h.ext*.15+ext*.85:ext;
     // скорость кулака, м/с (сглаженная)
-    if(h.wp&&dt>0){const sp=Math.hypot(pos.x-h.wp.x,pos.y-h.wp.y,pos.z-h.wp.z)/dt;h.spd=h.spd*.4+sp*.6}
+    if(h.wp&&dt>0){const sp=Math.hypot(pos.x-h.wp.x,pos.y-h.wp.y,pos.z-h.wp.z)/dt;h.spd=h.spd*.2+sp*.8}
     h.wp=pos;
     const high=w.y<CFG.guardY;           // кулак выше середины груди — стойка
     if(h.st==='down'){if(high&&h.ext<h.inn)h.st='guard'}
     else if(h.st==='guard'){
       if(!high&&w.y>CFG.downY)h.st='down';
       // удар только из стойки: рука вытянулась или кулак резко полетел от подбородка
-      else if(!IN.bodyFast&&(h.ext>h.out||(h.spd>CFG.punchV&&h.ext>h.inn+.06))&&now-h.last>200){h.st='out';h.last=now;h.slowT=0;onPunch(i,w.y)}
+      else if(!IN.bodyFast&&(h.ext>h.out||(h.spd>CFG.punchV&&h.ext>h.inn+.04))&&now-h.last>160){h.st='out';h.last=now;h.slowT=0;onPunch(i,w.y)}
     }else if(h.st==='out'){
       // следующий удар засчитаю, только когда кулак вернётся к подбородку
-      if(h.ext<h.inn&&high&&h.spd<1.0){h.slowT+=dt;if(h.slowT>.06)h.st='guard'}else h.slowT=0;
+      if(h.ext<h.inn&&high&&h.spd<1.3){h.slowT+=dt;if(h.slowT>.04)h.st='guard'}else h.slowT=0;
       if(!high&&w.y>CFG.downY&&now-h.last>600)h.st='down';
     }
   }
@@ -247,7 +284,7 @@ function dodgeState(){
 }
 
 /* ---------- калибровка ---------- */
-const CT=[['Встань в кадр','Отойди на 1,5–2 метра. В кадре нужны голова, плечи и обе руки'],['Наклонись влево','Так я пойму, где лево и где право'],['Встань в стойку','Кулаки к подбородку, локти внизу, как у боксёра'],['Ударь прямым','Левой и правой, кулаком в сторону телефона, и верни к подбородку'],['Готово!','Краб уже идёт…']];
+const CT=[['Встань в кадр','Видны голова и руки'],['Наклонись влево',''],['Стойка!','Кулаки у подбородка'],['Ударь прямым','Левой и правой'],['Готово!','Бей краба!']];
 let C=null;
 function beginCalib(){MODE='calib';show('calib');cw.className='wbig'+(IN.pose?' ok':'');C={k:0,t:0,n:0,ax:0,ay:0,as:0,hold:0};IN.flip=false;IN.H=[mkH(),mkH()];calibUI()}
 function calibUI(){$('c1').textContent=CT[C.k][0];$('c2').textContent=CT[C.k][1];$('hint').classList.add('hide');document.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i<=Math.min(C.k,3)))}
@@ -258,24 +295,24 @@ function calibStep(dt){
   if(C.k===0){
     if(IN.pose&&A.vis&&B.vis){C.ax+=IN.noseX;C.ay+=IN.noseY;C.as+=IN.swPx;C.n++}
     if(C.n>=40){IN.baseX=C.ax/C.n;IN.noseY0=C.ay/C.n;IN.sw0=C.as/C.n;cnext()}
-    else if(C.t>6)hint(IN.pose?'Не вижу обе руки. Отойди чуть дальше':'Не вижу тебя целиком. Нужен свет, телефон на уровне груди');
+    else if(C.t>6)hint(IN.pose?'Не вижу руки. Отойди дальше':'Не вижу тебя. Включи свет');
   }else if(C.k===1){
     if(IN.pose&&Math.abs(IN.off)>.4){C.hold+=dt;if(C.hold>.2){if(IN.off>0)IN.flip=true;cnext()}}else C.hold=0;
-    if(C.t>7)hint('Наклони голову и плечи влево, как будто уходишь от удара');
+    if(C.t>7)hint('Голову и плечи — влево');
   }else if(C.k===2){
     // стойка: оба кулака высоко; запоминаю, насколько согнуты руки
     const ok=IN.pose&&A.vis&&B.vis&&A.wy<CFG.guardY&&B.wy<CFG.guardY&&Math.abs(IN.off)<.4;
     if(ok){C.hold+=dt;C.gA=(C.gA||0)+A.ext;C.gB=(C.gB||0)+B.ext;C.gn=(C.gn||0)+1;
       if(C.hold>1.0){for(const [h,g] of[[A,C.gA/C.gn],[B,C.gB/C.gn]]){h.g=g;h.inn=g+.12;h.out=g+.3;h.peak=g;h.st='guard'}cnext()}}
     else{C.hold=0;C.gA=C.gB=C.gn=0}
-    if(C.t>6)hint(IN.pose&&A.vis&&B.vis?'Подними оба кулака к подбородку':'Не вижу обе руки. Отойди чуть дальше');
+    if(C.t>6)hint(IN.pose&&A.vis&&B.vis?'Оба кулака к подбородку':'Не вижу руки. Отойди дальше');
   }else if(C.k===3){
     // пробные удары: меряю, насколько игрок выпрямляет руку
     for(const h of[A,B]){if(!h.vis)continue;h.peak=Math.max(h.peak,h.ext);if(!h.cal&&h.peak>h.g+.15&&h.ext<h.g+.1&&h.wy<CFG.guardY)h.cal=true}
     $('c2').textContent='Левой '+(A.cal?'✓':'—')+'   ·   правой '+(B.cal?'✓':'—');
-    const fin=()=>{for(const h of[A,B]){const pk=Math.max(h.peak,h.g+.25);h.out=h.g+.55*(pk-h.g);h.inn=Math.min(h.g+.25*(pk-h.g),h.out-.1);h.st='guard'}cnext()};
+    const fin=()=>{for(const h of[A,B]){const pk=Math.max(h.peak,h.g+.25);h.out=h.g+.42*(pk-h.g);h.inn=Math.min(h.g+.22*(pk-h.g),h.out-.08);h.st='guard'}cnext()};
     if(A.cal&&B.cal)fin();
-    else if(C.t>8)hint('Выпрямляй руку до конца, кулак прямо в телефон, и возвращай к подбородку');
+    else if(C.t>8)hint('Кулак в телефон и назад');
     if(C.t>20)fin();
   }else if(C.t>1.3){startFight()}
 }
@@ -315,9 +352,13 @@ function stepFight(dt){
   if(G.mode==='idle'){
     G.frame='stoika';
     if(IN.lostT<.4)G.next-=dt;
-    if(G.next<=0){G.mode='windup';G.mt=0;G.side=G.forceSide||(Math.random()<.5?1:-1);G.forceSide=0;G.frame='zamakh';G.stats.atk++;snd('wind')}
+    if(G.next<=0){G.mode='windup';G.mt=0;
+      // клешни чередуются: чаще другой клешнёй, иногда той же; бывает связка — сразу вторая клешня
+      const SH=G.sides||(G.sides=[]),two=SH.length>1&&SH[SH.length-1]===SH[SH.length-2];
+      G.side=G.forceSide||(G.stats.atk===0?(Math.random()<.5?1:-1):two?-G.side:Math.random()<.7?-G.side:G.side);SH.push(G.side);   // одной клешнёй не больше двух раз подряд
+      G.wu=G.forceSide?CFG.windup2:CFG.windup;G.forceSide=0;G.frame='zamakh';G.stats.atk++;snd('wind')}
   }else if(G.mode==='windup'){
-    if(G.mt>=CFG.windup){G.mode='strike';G.mt=0;G.frame='udar1';snd('swish')}
+    if(G.mt>=(G.wu||CFG.windup)){G.mode='strike';G.mt=0;G.frame='udar1';snd('swish')}
   }else if(G.mode==='strike'){
     const t=G.mt;
     if(t<CFG.f1)G.frame='udar1';
@@ -325,7 +366,7 @@ function stepFight(dt){
     else if(t<CFG.f1+CFG.f2+CFG.f3)G.frame='udar3';
     else{G.mode='recover';G.mt=0;G.frame='stoika'}
   }else if(G.mode==='recover'){
-    if(G.mt>CFG.recover){G.mode='idle';G.next=CFG.gapMin+Math.random()*(CFG.gapMax-CFG.gapMin)}
+    if(G.mt>CFG.recover){G.mode='idle';if(!G.combo&&G.stats.atk>1&&Math.random()<CFG.combo){G.combo=true;G.forceSide=-G.side;G.next=.15}else{G.combo=false;G.next=CFG.gapMin+Math.random()*(CFG.gapMax-CFG.gapMin)}}
   }
 }
 function resolveHit(){
@@ -413,7 +454,7 @@ function drawFight(){
   cx.restore();
   // подсказка уклона во время замаха
   if(G.mode==='windup'&&!G.end){
-    const dir=G.side===1?1:-1,lb=R.y+R.h*LEG,ze=IN.src==='demo'?H-92:H-14,y=(lb+ze)/2,on=(G.mt*3.2)%1<.62;
+    const dir=G.side===1?1:-1,lb=R.y+R.h*LEG,ze=IN.src==='demo'?H-92:H-14,y=(lb+ze)/2,on=(G.mt*5)%1<.7;
     if(on){
       const fs=fitSize('УКЛОН',Math.round(Math.min(W*.14,(ze-lb)*.7)),W*.58),tx=W/2-dir*W*.13;
       juicy('УКЛОН',tx,y,fs,'go',.3);
@@ -437,8 +478,8 @@ function drawFight(){
     const shk=G.msgK==='bad'&&G.msgAge<.35?(Math.random()-.5)*fs*.12:0;
     juicy(G.msg,W/2+shk,y,fs,G.msgK,G.msgAge);cx.restore();
   }
-  if(IN.src==='cam'&&!G.end&&IN.lostT<=.4){const dn=IN.H.every(h=>h.st==='down'||!h.vis);G.ngT=dn?(G.ngT||0)+1/60:0;if(G.ngT>1.2){const yy=H*.82;cx.fillStyle='rgba(0,0,0,.62)';cx.fillRect(0,yy,W,64);cx.fillStyle='#ffe03a';cx.font='800 21px Rubik,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('Стойка! Кулаки к подбородку',W/2,yy+32);cx.textAlign='left'}}
-  if(IN.src==='cam'&&IN.lostT>.4&&!G.end){cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(0,H*.42,W,70);cx.fillStyle='#fff';cx.font='800 22px Rubik,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('Не вижу тебя — встань в кадр',W/2,H*.42+35);cx.textAlign='left'}
+  if(IN.src==='cam'&&!G.end&&IN.lostT<=.4){const dn=IN.H.every(h=>h.st==='down'||!h.vis);G.ngT=dn?(G.ngT||0)+1/60:0;if(G.ngT>1.2){const yy=H*.8;cx.fillStyle='rgba(10,8,24,.88)';cx.fillRect(0,yy,W,74);cx.fillStyle='#ffd24a';cx.fillRect(0,yy,W,3);cx.fillRect(0,yy+71,W,3);cx.fillStyle='#ffe03a';cx.font='800 '+Math.round(clamp(W*.075,24,32))+'px Rubik,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('Кулаки к подбородку!',W/2,yy+37);cx.textAlign='left'}}
+  if(IN.src==='cam'&&IN.lostT>.4&&!G.end){cx.fillStyle='rgba(10,8,24,.88)';cx.fillRect(0,H*.42,W,74);cx.fillStyle='#ffe03a';cx.font='800 '+Math.round(clamp(W*.08,26,34))+'px Rubik,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('Встань в кадр!',W/2,H*.42+37);cx.textAlign='left'}
 }
 function drawIdleBg(){if(IMG.fon)drawCover(IMG.fon);else{cx.fillStyle='#1b2a3a';cx.fillRect(0,0,W,H)}
   if(IMG.stoika&&MODE==='start'){const R=crabRect();cx.drawImage(IMG.stoika,R.x,R.y,R.w,R.h)}
