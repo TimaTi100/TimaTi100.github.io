@@ -64,7 +64,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="gw" class="off"></canvas><canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v16</div>
+<div id="ver">бег · прототип v17</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
@@ -279,7 +279,7 @@ function drawPv(now){
   const sh=lm[11]&&lm[12]?{x:(lm[11].x+lm[12].x)/2*w,y:(lm[11].y+lm[12].y)/2*h}:null;
   if(sh&&now-IN.fx.j<450){pc.fillStyle='#fff14a';pc.beginPath();pc.moveTo(sh.x,sh.y-110);pc.lineTo(sh.x-38,sh.y-60);pc.lineTo(sh.x+38,sh.y-60);pc.fill()}
   if(sh&&IN.duck){pc.fillStyle='#fff14a';pc.beginPath();pc.moveTo(sh.x,sh.y+120);pc.lineTo(sh.x-38,sh.y+70);pc.lineTo(sh.x+38,sh.y+70);pc.fill()}
-  if(sh&&now-IN.fx.ln<450){const dx=IN.cx>(CTRL==='arms'?IN.baseS:IN.baseX)?1:-1;pc.fillStyle='#fff14a';pc.beginPath();pc.moveTo(sh.x+dx*110,sh.y+40);pc.lineTo(sh.x+dx*60,sh.y+2);pc.lineTo(sh.x+dx*60,sh.y+78);pc.fill()}
+  if(sh&&now-IN.fx.ln<450){const dx=CTRL==='arms'?((IN.off>0)===IN.flip?1:-1):IN.cx>IN.baseX?1:-1;pc.fillStyle='#fff14a';pc.beginPath();pc.moveTo(sh.x+dx*110,sh.y+40);pc.lineTo(sh.x+dx*60,sh.y+2);pc.lineTo(sh.x+dx*60,sh.y+78);pc.fill()}
 }
 
 /* ---------- распознавание: шаги, прыжок, шаг в сторону ----------
@@ -389,7 +389,7 @@ function setLevel(l){LEVEL=l;try{localStorage.setItem('beg_lvl',l)}catch(e){}$('
 const CT=[['Встань в кадр целиком','Отойди от телефона метра на два. В кадре нужны голова и ноги до ступней. Постой спокойно'],['Шагни влево','Так я пойму, где лево и где право'],['Вернись на место','Встань туда, где стоял сначала'],['Побеги на месте',''],['Готово!','Беги к кораблю!']];
 let C=null;
 function beginCalib(){MODE='calib';show('calib');cw.className='wbig';C={k:0,t:0,n:0,ax:0,hold:0,nz:[],pk:[],cur:0,cs:{d:0,h:0,l:0}};IN.flip=false;IN.lane=0;IN.baseX=0;IN.streak=0;
-  IN.thr=CTRL==='arms'?ARM.lo:LEVEL===1?DET.thr:DET.thrH;IN.dh=[];IN.duck=false;IN.hx=null;IN.bs=null;IN.bh=null;IN.baseS=null;IN.baseH=null;IN.T=0;IN.sm=null;IN.mab=[];logEv(now_(),'calib',CTRL,LEVEL);calibUI()}
+  IN.thr=CTRL==='arms'?ARM.lo:LEVEL===1?DET.thr:DET.thrH;IN.dh=[];IN.duck=false;IN.hx=null;IN.bs=null;IN.bh=null;IN.baseS=null;IN.baseH=null;IN.baseA=null;IN.baseN=null;IN.ang=null;IN.nos=null;IN.mst=null;IN.T=0;IN.sm=null;IN.mab=[];logEv(now_(),'calib',CTRL,LEVEL);calibUI()}
 function calibUI(){const ct=CTRL==='arms'?CTA:CT;$('c1').textContent=ct[C.k][0];$('c2').textContent=ct[C.k][1]||LEVELS[LEVEL].txt;$('hint').classList.add('hide');document.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i<=Math.min(C.k,4)))}
 function cnext(){C.k++;C.t=0;C.hold=0;calibUI();snd('tick')}
 function hint(t){$('hint').textContent=t;$('hint').classList.remove('hide')}
@@ -430,7 +430,7 @@ function calibStep(dt){
    Прыжок — обе руки вверх: кисти выше головы (или ушли за верх кадра) и оба локтя выше плеч.
    В сторону — наклон корпуса (сдвиг головы). Присесть — по-настоящему присесть: плечи резко ниже обычного.
    Всё меряем в ширинах плеч: игрок стоит близко, примерно в метре от телефона. */
-const ARM={pump:false,lo:.25,hi:.8,k:.5,up:.25,jumpUp:.35,laneOut:.55,laneIn:.3,duckIn:.7,duckOut:.4,win:2500};
+const ARM={pump:false,lo:.25,hi:.8,k:.5,up:.25,jumpUp:.35,laneOut:.62,laneIn:.3,bendA:8,bendN:.15,bendS:.2,duckIn:.7,duckOut:.4,win:2500};
 function detectArms(now,lm){
   const dt=IN.lastT?clamp((now-IN.lastT)/1000,.005,.25):1/30;IN.lastT=now;
   // видно голову или плечи (при глубоком приседе вблизи плечи уходят за нижний край кадра — тогда хватает головы)
@@ -465,51 +465,64 @@ function detectArms(now,lm){
       if(both)onStep(now,sw>0?0:1);else{IN.streak=0;logEv(now,'one',+IN.sv.toFixed(2),+(dL/U).toFixed(2),+(dR/U).toFixed(2))}
     }
   }else{IN.sm=null;IN.mab=[]}
-  // высота плеч: история за 2.5 с (для приседа и настоящего прыжка)
-  IN.dh.push([now,sy]);while(IN.dh.length&&now-IN.dh[0][0]>ARM.win)IN.dh.shift();
-  let base=1e9;for(const q of IN.dh)if(now-q[0]>400&&q[1]<base)base=q[1];
-  const rise=base<1e9?(base-sy)/U:0;IN.rise=rise;                      // насколько плечи выше обычного
+  // Всё меряем в ширинах плеч от центра кадра: подошёл игрок к телефону или отошёл, эти числа почти не меняются
+  const cxF=vw/2,cyF=vh/2,M=(sy-cyF)/U;                         // высота плеч в кадре (больше — ниже)
+  if(IN.mst==null)IN.mst=M;
+  const drop=M-IN.mst;IN.drop=drop;IN.rise=-drop;                 // насколько ниже / выше, чем стоя
+  // «стоя» уточняется, только пока игрок стоит; пока сидит или поднял руки — не трогаем
+  if(!IN.duck&&IN.upT===0)IN.mst+=(M-IN.mst)*Math.min(1,dt/(Math.abs(drop)<.3?1.5:8));
   // прыжок: обе руки вверх или настоящий подпрыгнуть
   const upI=(w,e)=>shOk&&(Y(w)<ny-ARM.up*U||lm[w].y<.03)&&Y(e)<sy;
   const upL=upI(15,13),upR=upI(16,14);
   IN.upT=upL&&upR?IN.upT+dt:0;
-  if(IN.jarm&&(IN.upT>.08||rise>ARM.jumpUp)&&now-IN.jumpT>600){IN.jarm=false;IN.jumpT=now;IN.fx.j=now;logEv(now,'jump',IN.upT>.08?'руки':'прыжок');onJump()}
-  else if(!IN.jarm&&!upL&&!upR&&rise<.15)IN.jarm=true;
-  // наклон: сдвиг головы относительно обычного положения
-  // шаг в сторону: должны сдвинуться и плечи, и таз (наклон корпуса двигает голову и плечи, а таз почти нет)
-  const hipOk=inF(lm[23])&&inF(lm[24]),kx=Math.min(1,dt*7);
-  const sxr=shOk?(X(11)+X(12))/2:X(0);IN.bs=IN.bs==null?sxr:IN.bs+(sxr-IN.bs)*kx;
-  if(hipOk){const hxr=(X(23)+X(24))/2;IN.bh=IN.bh==null?hxr:IN.bh+(hxr-IN.bh)*kx}
+  if(IN.jarm&&(IN.upT>.08||-drop>ARM.jumpUp)&&now-IN.jumpT>600){IN.jarm=false;IN.jumpT=now;IN.fx.j=now;logEv(now,'jump',IN.upT>.08?'руки':'прыжок');onJump()}
+  else if(!IN.jarm&&!upL&&!upR&&-drop<.15)IN.jarm=true;
+  // шаг в сторону. По записям игрока: при шаге всё тело уходит целиком — плечи ровные, голова над плечами, таз вместе с плечами.
+  // При наклоне линия плеч косая (10–36°), голова уходит дальше плеч, а таз стоит. Поэтому меряем позу, а не только расстояние.
+  const hipOk=inF(lm[23])&&inF(lm[24]),kx=Math.min(1,dt*7),sm=(o,v)=>o==null?v:o+(v-o)*kx;
+  const smx=shOk?(X(11)+X(12))/2:X(0);
+  IN.bs=sm(IN.bs,(smx-cxF)/U);
+  if(hipOk)IN.bh=sm(IN.bh,((X(23)+X(24))/2-cxF)/U);
+  if(shOk){let a=Math.atan2(Y(12)-Y(11),X(12)-X(11))*57.3;if(a>90)a-=180;if(a<-90)a+=180;IN.ang=sm(IN.ang,a);if(noseOk)IN.nos=sm(IN.nos,(X(0)-smx)/U)}
   if(IN.baseS==null)IN.baseS=IN.bs;if(IN.baseH==null&&IN.bh!=null)IN.baseH=IN.bh;
-  const S=IN.flip?1:-1,oS=S*(IN.bs-IN.baseS)/U,oH=hipOk&&IN.baseH!=null?S*(IN.bh-IN.baseH)/U:null;
-  IN.off=oH!=null?(oS*oH>0?Math.sign(oS)*Math.min(Math.abs(oS),Math.abs(oH)):0):oS*.75;   // таза не видно — плечам надо уйти дальше
+  if(IN.baseA==null&&IN.ang!=null)IN.baseA=IN.ang;if(IN.baseN==null&&IN.nos!=null)IN.baseN=IN.nos;
+  const S=IN.flip?1:-1,oS=S*(IN.bs-IN.baseS),oH=hipOk&&IN.baseH!=null?S*(IN.bh-IN.baseH):null;
+  const dir=Math.sign(oS)||1;
+  const dA=shOk&&IN.baseA!=null?Math.abs(IN.ang-IN.baseA):0;                       // перекос линии плеч, градусы
+  const dN=noseOk&&shOk&&IN.baseN!=null?dir*S*(IN.nos-IN.baseN):0;                   // голова ушла дальше плеч
+  const dSH=oH!=null?dir*(oS-oH):0;                                                  // плечи ушли дальше таза
+  const bent=dA>ARM.bendA||dN>ARM.bendN||dSH>ARM.bendS;IN.bent=bent;
+  IN.off=oH!=null?(oS*oH>0?Math.sign(oS)*Math.min(Math.abs(oS),Math.abs(oH)):0):oS*.8;  // таза не видно — плечам надо уйти дальше
   IN.cx=IN.bs;
-  if(MODE==='run'&&IN.lane===0&&Math.abs(IN.off)<.2){const k=Math.min(1,dt/4);IN.baseS+=(IN.bs-IN.baseS)*k;if(IN.bh!=null&&IN.baseH!=null)IN.baseH+=(IN.bh-IN.baseH)*k}
-  const o=IN.off;let L=IN.lane;
-  if(L===0){if(o<-ARM.laneOut)L=-1;else if(o>ARM.laneOut)L=1}
-  else if(L===-1){if(o>ARM.laneOut)L=1;else if(o>-ARM.laneIn)L=0}
-  else{if(o<-ARM.laneOut)L=-1;else if(o<ARM.laneIn)L=0}
-  if(L!==IN.lane){IN.lane=L;IN.fx.ln=now;logEv(now,'lane',L);onLane(L)}
-  // присед: плечи ниже обычной высоты (медиана за 2.5 с — короткие прыжки и приседы её не сдвигают)
-  const hs=IN.dh.map(q=>q[1]).sort((a,b)=>a-b),med=hs[hs.length>>1];
-  const drop=(sy-med)/U;IN.drop=drop;
+  if(MODE==='run'&&IN.lane===0&&Math.abs(IN.off)<.2){const k=Math.min(1,dt/4),k2=Math.min(1,dt/8);
+    if(!bent){IN.baseS+=(IN.bs-IN.baseS)*k;if(IN.bh!=null&&IN.baseH!=null)IN.baseH+=(IN.bh-IN.baseH)*k}
+    if(IN.ang!=null)IN.baseA+=(IN.ang-IN.baseA)*k2;if(IN.nos!=null)IN.baseN+=(IN.nos-IN.baseN)*k2}
+  // уйти в сторону — только ровным шагом; вернуться — когда тело (таз, а без него плечи) пришло к середине. Сидя полосу не меняем
+  const o=IN.off,pos=oH!=null?(oS+oH)/2:oS;IN.pos=pos;let L=IN.lane;
+  if(!bent&&!IN.duck&&(IN.drop||0)<.4){
+    if(L===0){if(o<-ARM.laneOut)L=-1;else if(o>ARM.laneOut)L=1}
+    else if(L===-1){if(o>ARM.laneOut)L=1;else if(pos>-ARM.laneIn)L=0}
+    else{if(o<-ARM.laneOut)L=-1;else if(pos<ARM.laneIn)L=0}
+  }
+  if(L!==IN.lane){IN.lane=L;IN.fx.ln=now;logEv(now,'lane',L,+o.toFixed(2));onLane(L)}
+  // присед: держится, пока игрок сидит
   IN.dkT=drop>ARM.duckIn&&IN.upT===0&&now-IN.jumpT>600?(IN.dkT||0)+dt:0;
   if(!IN.duck&&IN.dkT>.1){IN.duck=true;IN.fx.d=now;logEv(now,'duck');onDuck()}
-  else if(IN.duck&&drop<ARM.duckOut)IN.duck=false;
+  else if(IN.duck&&drop<ARM.duckOut){IN.duck=false;logEv(now,'up')}
 }
 // калибровка для рук
-const CTA=[['Встань перед телефоном','Отойди примерно на метр: в кадре нужны голова, плечи и руки. Постой спокойно'],['Шагни влево','Всем телом, на полшага. Так я пойму, где лево и где право'],['Выпрямись','Встань ровно, как в начале'],['Подними обе руки вверх','Так ты будешь прыгать через брёвна. Можно и просто подпрыгнуть'],['Присядь','Как на стул. Так ты будешь проходить под знаками'],['Готово!','Камера побежит сама. Уворачивайся!']];
+const CTA=[['Встань перед телефоном','Отойди примерно на метр: в кадре нужны голова, плечи и руки. Постой спокойно'],['Шагни влево','Настоящий шаг всем телом, не наклон. Так я пойму, где лево и где право'],['Выпрямись','Встань ровно, как в начале'],['Подними обе руки вверх','Так ты будешь прыгать через брёвна. Можно и просто подпрыгнуть'],['Присядь','Как на стул. Так ты будешь проходить под знаками'],['Готово!','Камера побежит сама. Уворачивайся!']];
 function calibStepArms(dt){
   C.t+=dt;
   if(C.k===0){
     if(IN.full){C.ax+=IN.cx;C.n++;if(C.n>8)C.nz.push(Math.abs(IN.sv))}else{C.ax=0;C.n=0;C.nz=[]}
-    if(C.n>=60){IN.baseX=C.ax/C.n;IN.baseS=IN.bs;IN.baseH=IN.bh;IN.lane=0;const z=C.nz.slice().sort((a,b)=>a-b);IN.noise=z.length?z[Math.floor(z.length*.95)]:0;cnext()}
+    if(C.n>=60){IN.baseX=C.ax/C.n;IN.baseS=IN.bs;IN.baseH=IN.bh;IN.baseA=IN.ang;IN.baseN=IN.nos;IN.lane=0;const z=C.nz.slice().sort((a,b)=>a-b);IN.noise=z.length?z[Math.floor(z.length*.95)]:0;cnext()}
     else if(C.t>5)hint(IN.pose?'Не вижу руки. Отойди чуть дальше или поставь телефон на уровень груди':'Не вижу тебя. Нужен свет, телефон на уровне груди');
   }else if(C.k===1){
-    if(IN.pose&&Math.abs(IN.off)>ARM.laneOut){C.hold+=dt;if(C.hold>.2){if(IN.off>0)IN.flip=true;IN.lane=-1;cnext()}}else C.hold=0;
+    if(IN.pose&&!IN.bent&&Math.abs(IN.off)>ARM.laneOut){C.hold+=dt;if(C.hold>.2){if(IN.off>0)IN.flip=true;IN.lane=-1;cnext()}}else C.hold=0;
     if(C.t>7)hint('Сделай шаг влево всем телом, наклона корпуса мало');
   }else if(C.k===2){
-    if(IN.pose&&Math.abs(IN.off)<ARM.laneIn){C.hold+=dt;if(C.hold>.3){IN.lane=0;cnext()}}else C.hold=0;
+    if(IN.pose&&Math.abs(IN.pos)<ARM.laneIn){C.hold+=dt;if(C.hold>.3){IN.lane=0;cnext()}}else C.hold=0;
   }else if(C.k===3){
     if(IN.upT>.08||IN.rise>ARM.jumpUp){cnext();snd('good');return}
     if(C.t>6)hint('Обе руки над головой, как будто сдаёшься. Или подпрыгни');
@@ -590,7 +603,7 @@ function stepRun(dt){
     if(IN.lostT>.5)vt=0;                                             // игрока не видно — ждём
   }else{vt=Math.min(CFG.vmax,cad*CFG.kStep);if(IN.src==='cam'&&!G.started)vt=0}
   if(G.auto>0){G.auto-=dt;vt=Math.max(vt,5.2)}
-  if(G.stumble>0){G.stumble-=dt;vt=0}
+  if(G.stumble>0){G.stumble-=dt;vt=0;if(G.stumble<=0&&AUTO())G.v=autoV()}
   // обучение: в «Уклонах» камера только замедляется и встаёт, лишь если игрок не успел
   if(G.tut){if(AUTO()){const r=G.tut.o.z-G.dist;vt=r>5?Math.min(vt,2.2):0}else vt=0}
   G.boost=Math.max(0,(G.boost||0)-dt);
@@ -633,7 +646,8 @@ function stepRun(dt){
   }
   if(G.dist>=LEN()){G.dist=LEN();WON=true;G.end='win';G.endT=0;snd('win');say('ДОБЕЖАЛ!','ko',3)}
 }
-function hit(t){logEv(now_(),'hit',t,+G.dist.toFixed(1));G.hits++;G.stumble=CFG.stumble;G.shake=1;G.hurt=1;G.v=0;snd('crash');say(t,'bad',1.3)}
+function hit(t){if(AUTO()){logEv(now_(),'hit',t,+G.dist.toFixed(1));G.hits++;G.stumble=.3;G.shake=1;G.hurt=1;G.v*=.3;snd('crash');say(t,'bad',.9);return}
+  logEv(now_(),'hit',t,+G.dist.toFixed(1));G.hits++;G.stumble=CFG.stumble;G.shake=1;G.hurt=1;G.v=0;snd('crash');say(t,'bad',1.3)}
 function finish(){
   MODE='res';show('res');cw.className='off';$('bLog').classList.toggle('hide',!(IN.src==='cam'&&IN.log.length>30));
   const used=CFG.time-G.time,mm=Math.floor(used/60),ss=Math.floor(used%60);
@@ -1014,7 +1028,7 @@ $('bMenu').onclick=()=>{stopCam();musStop();MODE='start';G=null;show('start')};
 $('bMus').onclick=e=>{e.preventDefault();musToggle()};
 // запись движений: по ней можно точно подстроить распознавание под конкретного игрока и телефон
 $('bLog').onclick=async()=>{
-  const d={v:'beg v16',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
+  const d={v:'beg v17',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
     res:G?{dist:+G.dist.toFixed(1),hits:G.hits,jumps:G.jumps,end:G.end}:null};
   const txt=JSON.stringify(d),name='beg_dvizheniya_'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.txt';
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}
