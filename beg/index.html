@@ -64,7 +64,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="gw" class="off"></canvas><canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v9</div>
+<div id="ver">бег · прототип v10</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
@@ -232,14 +232,16 @@ function drawPv(now){
 
 /* ---------- распознавание: шаги, прыжок, шаг в сторону ----------
    Всё меряем в длинах торса игрока (середина плеч — середина таза), поэтому не важно, далеко он стоит или близко.
-   Шаг — одна ступня поднялась / нога согнулась сильнее другой (вперёд, назад или вбок — всё равно); базовых точек нет.
-   Вперёд игра двигается только от шагов в ритме бега: ноги чередуются, между шагами 0.15–1.2 с. Просто стоять — стоишь на месте.
+   Шаг — качание ног: сигнал «левая нога выше/короче правой» качнулся в другую сторону на величину порога
+   (размах от пика до пика, поэтому лёгкий бег засчитывается, даже если одну ногу камера видит хуже).
+   Порог = 4 × «дрожание» сигнала, когда игрок стоит (меряется на калибровке), но не выше половины его лёгкого бега.
+   Вперёд игра двигается только от шагов в ритме бега (между шагами 0.15–1.2 с). Просто стоять — стоишь на месте.
    Прыжок — обе ступни оторвались от «земли» (их самой низкой точки за секунду), а ноги при этом вместе.
    В сторону — сдвиг середины корпуса. Пороги проверены на настоящих видео бега и прыжков. */
 const vis=(p,t)=>p&&(p.visibility===undefined||p.visibility>t);
 const inF=p=>vis(p,.5)&&p.x>0&&p.x<1&&p.y>0&&p.y<1;
-const DET={thr:.1,thrH:.45,rearm:.35,iv0:.15,iv1:1.2,J:.12,Jhip:.3,Jh2:.08,symK:.2,symA:.25,symT:.2,win:1000,laneOut:.5,laneIn:.28};
-const IN={src:'cam',pose:false,full:false,feet:false,lm:null,flip:false,baseX:0,T:0,kd0:0,ad0:0,kc:0,ac:0,s0:0,sv:0,arm:[true,true],thr:DET.thr,lastSide:-1,streak:0,nz:[],noise:0,
+const DET={thr:.07,thrH:.4,ma:150,iv0:.15,iv1:1.2,J:.12,Jhip:.3,Jh2:.08,symK:.2,symA:.25,symT:.2,win:1000,laneOut:.5,laneIn:.28};
+const IN={src:'cam',pose:false,full:false,feet:false,lm:null,flip:false,baseX:0,T:0,kd0:0,ad0:0,kc:0,ac:0,s0:0,sv:0,sm:null,mab:[],sd:0,shi:0,slo:0,thr:DET.thr,lastSide:-1,streak:0,nz:[],noise:0,
   hist:[],symT:0,jarm:true,jumpT:-99,fh:0,hr:0,off:0,lane:0,cad:0,lastStep:0,steps:[],lostT:0,pk:0,lastT:0,cx:0,fx:{st:[-9,-9],j:-9,ln:-9},log:[],ev:[],det:0};
 const LOGI=[0,11,12,23,24,25,26,27,28];
 function logLm(now,lm){
@@ -274,13 +276,17 @@ function detect(now){
     if(LEVEL===2)raw=kd;                       // сложный: колени
     else if(IN.feet){const leg=i=>Math.hypot(X(23+i)-X(27+i),Y(23+i)-Y(27+i));raw=.5*(ad+(leg(1)-leg(0))/T)}  // ступня поднялась и нога «укоротилась»
     else raw=kd*1.25;                          // ступней не видно — по коленям
-    IN.s0+=(raw-IN.s0)*Math.min(1,dt/(Math.abs(IN.sv)<.08?1.5:6));IN.sv=raw-IN.s0;
-    IN.pk=Math.max(IN.pk,Math.abs(IN.sv));
-    const n=[IN.sv/IN.thr,-IN.sv/IN.thr];
-    for(let i=0;i<2;i++){
-      if(IN.arm[i]&&n[i]>1){IN.arm[i]=false;onStep(now,i)}
-      else if(!IN.arm[i]&&n[i]<DET.rearm)IN.arm[i]=true;
-    }
+    // среднее за 150 мс: дрожание камеры меняется каждый кадр, бег — полтора раза в секунду
+    IN.mab.push([now,raw]);while(IN.mab.length>1&&now-IN.mab[0][0]>DET.ma)IN.mab.shift();
+    let sm=0;for(const q of IN.mab)sm+=q[1];sm/=IN.mab.length;
+    if(IN.sm===null){IN.s0=sm;IN.sd=0;IN.shi=IN.slo=0}IN.sm=sm;
+    IN.s0+=(sm-IN.s0)*Math.min(1,dt/(Math.abs(IN.sv)<.08?1.5:6));IN.sv=sm-IN.s0;
+    const sw=swing(IN.sv,IN.thr);if(sw)onStep(now,sw>0?0:1);
+  }else{IN.sm=null;IN.mab=[]}
+  function swing(v,thr){                                       // качнулось на порог в обратную сторону — шаг
+    if(IN.sd>=0){if(v>IN.shi)IN.shi=v;else if(IN.shi-v>thr){IN.swingA=IN.shi-v;IN.sd=-1;IN.slo=v;return -1}}
+    if(IN.sd<=0){if(v<IN.slo)IN.slo=v;else if(v-IN.slo>thr){IN.swingA=v-IN.slo;IN.sd=1;IN.shi=v;return 1}}
+    return 0;
   }
   // прыжок: обе ступни выше своей самой низкой точки за секунду, и ноги вместе (на бегу ноги всегда врозь)
   const low=IN.feet?Math.max(Y(27),Y(28)):NaN;
@@ -310,12 +316,12 @@ function cadDecay(dt){const gap=(now_()-IN.lastStep)/1000,lim=Math.max(.5,1.6/Ma
 
 /* ---------- калибровка ---------- */
 // Порог шага подбирается под игрока: выше, чем «дрожание» ног, когда он стоит, и ниже, чем его лёгкий бег.
-const LEVELS={1:{name:'лёгкий',k:.35,lo:.08,hi:.16,txt:'Легко, трусцой, как обычно бегают на месте. Колени высоко поднимать не нужно'},2:{name:'сложный',k:.5,lo:.3,hi:.6,txt:'Поднимай колени высоко, почти до пояса'}};
-let LEVEL=1;try{LEVEL=+localStorage.getItem('beg_level')||1}catch(e){}
-function setLevel(l){LEVEL=l;try{localStorage.setItem('beg_level',l)}catch(e){}$('lv1').classList.toggle('on',l===1);$('lv2').classList.toggle('on',l===2)}
+const LEVELS={1:{name:'лёгкий',k:.5,lo:.06,hi:.18,txt:'Легко, трусцой, как обычно бегают на месте. Колени высоко поднимать не нужно'},2:{name:'сложный',k:.45,lo:.25,hi:.6,txt:'Поднимай колени высоко, почти до пояса'}};
+let LEVEL=1;try{LEVEL=+localStorage.getItem('beg_lvl')||1}catch(e){}
+function setLevel(l){LEVEL=l;try{localStorage.setItem('beg_lvl',l)}catch(e){}$('lv1').classList.toggle('on',l===1);$('lv2').classList.toggle('on',l===2)}
 const CT=[['Встань в кадр целиком','Отойди от телефона метра на два. В кадре нужны голова и ноги до ступней. Постой спокойно'],['Шагни влево','Так я пойму, где лево и где право'],['Вернись на место','Встань туда, где стоял сначала'],['Побеги на месте',''],['Готово!','Беги к кораблю!']];
 let C=null;
-function beginCalib(){MODE='calib';show('calib');cw.className='wbig';C={k:0,t:0,n:0,ax:0,hold:0,nz:[],pk:[],cur:0};IN.flip=false;IN.lane=0;IN.baseX=0;IN.streak=0;
+function beginCalib(){MODE='calib';show('calib');cw.className='wbig';C={k:0,t:0,n:0,ax:0,hold:0,nz:[],pk:[],cur:0,cs:{d:0,h:0,l:0}};IN.flip=false;IN.lane=0;IN.baseX=0;IN.streak=0;
   IN.thr=LEVEL===1?DET.thr:DET.thrH;logEv(now_(),'calib',LEVEL);calibUI()}
 function calibUI(){$('c1').textContent=CT[C.k][0];$('c2').textContent=CT[C.k][1]||LEVELS[LEVEL].txt;$('hint').classList.add('hide');document.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i<=Math.min(C.k,4)))}
 function cnext(){C.k++;C.t=0;C.hold=0;calibUI();snd('tick')}
@@ -324,7 +330,7 @@ function calibStep(dt){
   C.t+=dt;
   if(C.k===0){
     // стоит спокойно: запоминаем середину и то, насколько «дрожат» ноги без бега
-    if(IN.full){C.ax+=IN.cx;C.n++;if(C.n>8)C.nz.push(Math.abs(IN.sv))}else{C.ax=0;C.n=0;C.nz=[]}
+    if(IN.feet||(IN.full&&C.t>6)){C.ax+=IN.cx;C.n++;if(C.n>8)C.nz.push(Math.abs(IN.sv))}else{C.ax=0;C.n=0;C.nz=[]}
     if(C.n>=60){IN.baseX=C.ax/C.n;IN.lane=0;const z=C.nz.slice().sort((a,b)=>a-b);IN.noise=z.length?z[Math.floor(z.length*.95)]:0;cnext()}
     else if(C.t>6)hint(IN.pose?'Не вижу колени. Отойди дальше или поставь телефон ниже, на уровень пояса':'Не вижу тебя. Нужен свет, телефон на уровне пояса');
     else if(C.t>2.5&&IN.full&&!IN.feet)hint('Отойди чуть дальше, чтобы были видны ступни');
@@ -334,16 +340,18 @@ function calibStep(dt){
   }else if(C.k===2){
     if(IN.pose&&Math.abs(IN.off)<DET.laneIn){C.hold+=dt;if(C.hold>.3){IN.lane=0;cnext()}}else C.hold=0;
   }else if(C.k===3){
-    // бег на месте: ловим размах каждого шага
-    const L=LEVELS[LEVEL],gate=Math.max(LEVEL===1?.05:.15,IN.noise*2),a=Math.abs(IN.sv);
+    // бег на месте: ловим размах каждого качания ног
+    const L=LEVELS[LEVEL],g=Math.max(LEVEL===1?.06:.15,IN.noise*3),v=IN.sv,cs=C.cs;
     if(!IN.full){if(C.t>5)hint('Не вижу ноги. Отойди дальше');return}
-    if(a>gate)C.cur=Math.max(C.cur,a);else if(C.cur&&a<gate*.5){C.pk.push(C.cur);C.cur=0}
+    if(cs.d>=0){if(v>cs.h)cs.h=v;else if(cs.h-v>g){C.pk.push(cs.h-v);cs.d=-1;cs.l=v}}
+    if(cs.d<=0){if(v<cs.l)cs.l=v;else if(v-cs.l>g){C.pk.push(v-cs.l);cs.d=1;cs.h=v}}
     const done=C.pk.length>=8&&C.t>3||C.t>20&&C.pk.length>=3;
-    if(done){
-      const m=C.pk.slice().sort((a,b)=>a-b)[Math.floor(C.pk.length/2)];
-      IN.thr=clamp(Math.max(m*L.k,IN.noise*2.5),L.lo,L.hi);
+    if(done||C.t>20){
+      const m=C.pk.length?C.pk.slice().sort((a,b)=>a-b)[Math.floor(C.pk.length*.75)]:0;  // размах настоящих шагов (верхняя четверть)
+      let t=Math.max(L.lo,IN.noise*4);                     // надёжно выше дрожания, когда стоишь
+      if(m&&t>m*L.k)t=Math.max(m*L.k,IN.noise*3,LEVEL===1?.05:L.lo);  // но твой бег обязан засчитываться (на сложном — не ниже «высоких коленей»)
+      IN.thr=Math.min(t,L.hi);IN.sd=0;IN.shi=IN.slo=IN.sv;
       logEv(now_(),'thr',+IN.thr.toFixed(3),+IN.noise.toFixed(3),C.pk.map(v=>+v.toFixed(2)).join('/'));cnext();return}
-    if(C.t>20){IN.thr=clamp(Math.max(LEVEL===1?DET.thr:DET.thrH,IN.noise*2.5),L.lo,L.hi);logEv(now_(),'thr',IN.thr,IN.noise,'default');cnext();return}
     if(C.t>7&&C.pk.length<3)hint(LEVEL===1?'Беги на месте: переставляй ноги, отрывай ступни от пола':'Поднимай колени выше, по очереди');
   }else if(C.t>1.1){startRun()}
 }
@@ -368,6 +376,7 @@ function onStep(now,i){
     IN.streak=rh?IN.streak+1:0;IN.lastStep=now;IN.lastSide=i;
     logEv(now,'step',i,+IN.sv.toFixed(2),IN.streak);
     if(!rh)return;                                  // одиночное движение ногой — не бег
+    if(!IN.cad&&IN.streak<2)return;                 // с места — только после трёх шагов в ритме подряд
     IN.fx.st[i]=now;IN.cad=IN.cad?IN.cad*.55+(1/iv)*.45:1/iv;IN.cadL=IN.cad;
   }
   if(MODE==='run'&&G&&!G.end){snd('step');const k=Math.round(G.ph/Math.PI)*Math.PI;G.ph+=(k-G.ph)*.35;if(!G.started){G.started=true}}
@@ -788,6 +797,7 @@ function drawRun(){
     const shk=G.msgK==='bad'&&G.msgAge<.35?(Math.random()-.5)*fs*.12:0;
     juicy(G.msg,W/2+shk,y,fs,G.msgK,G.msgAge);cx.restore();
   }
+  if(IN.src==='cam'&&!G.end&&IN.lostT<=.5&&IN.full&&!IN.feet){IN.nfT=(IN.nfT||0)+1/60;if(IN.nfT>1.2)plate('Не вижу ступни — отойди чуть дальше',H*.5,Math.round(clamp(W*.045,15,20)))}else IN.nfT=0;
   if(IN.src==='cam'&&IN.lostT>.5&&!G.end){plate(IN.pose?'Не вижу колени — отойди дальше':'Не вижу тебя — встань в кадр',H*.5,Math.round(clamp(W*.05,16,22)))}
 }
 function drawFinish(a,zoom){const im=IMG.finish;if(!im)return;const s=Math.max(W/im.width,H/im.height)*zoom,w=im.width*s,h=im.height*s;cx.globalAlpha=a;cx.drawImage(im,(W-w)/2,(H-h)*.5,w,h);cx.globalAlpha=1}
@@ -822,7 +832,7 @@ $('bMenu').onclick=()=>{stopCam();musStop();MODE='start';G=null;show('start')};
 $('bMus').onclick=e=>{e.preventDefault();musToggle()};
 // запись движений: по ней можно точно подстроить распознавание под конкретного игрока и телефон
 $('bLog').onclick=async()=>{
-  const d={v:'beg v9',ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
+  const d={v:'beg v10',ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
     res:G?{dist:+G.dist.toFixed(1),hits:G.hits,jumps:G.jumps,end:G.end}:null};
   const txt=JSON.stringify(d),name='beg_dvizheniya_'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.txt';
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}
