@@ -64,7 +64,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="gw" class="off"></canvas><canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v13</div>
+<div id="ver">бег · прототип v14</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
@@ -99,7 +99,7 @@ const MP=window.MP_BASE||'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0
 const MODEL=window.MODEL_URL||'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
 /* ---------- настройки бега (первая игра — щадящая) ---------- */
-const CFG={time:90,len:330,vmax:7.5,kStep:2.5,autoV0:5.5,autoV1:7.5,eye:2.6,lane:1.5,
+const CFG={time:90,len:330,lenAuto:520,vmax:7.5,kStep:2.5,autoV0:7,autoV1:10,eye:2.6,lane:1.5,
   stepUp:.14,jumpUp:.30,laneOut:.7,laneIn:.4,jumpWin:1.1,stumble:1.1};
 // препятствия: z — метры от клуба; lane: -1 слева, 0 по центру, 1 справа
 const OBST=[
@@ -117,11 +117,31 @@ const OBST=[
   {z:307,t:'log'}
 ];
 const CHECK=165;
+// «Уклоны»: дорога длиннее и разнообразнее — две машины рядом, «ворота» из машины и дерева, машина выезжает в твою полосу
+const CAR=(z,lane,img,w)=>({z,t:'car',img:img||'mashina1',lane,w:w||1.9});
+const TREE=(z,lane)=>({z,t:'tree',img:'derevo',lane,w:2.4});
+const LOG=z=>({z,t:'log'}),SIGN=z=>({z,t:'duck'});
+const MOVE=(z,from,to,img)=>({z,t:'car',img:img||'mashina2',lane:from,w:1.9,mv:{to,at:22,dur:.7}});
+const OBST_AUTO=[
+  {z:38,t:'log',tut:'jump'},{z:64,t:'car',img:'mashina1',lane:0,w:1.8,tut:'side'},{z:92,t:'duck',tut:'duck'},
+  TREE(114,1),LOG(130),CAR(146,-1,'mashina3'),CAR(146,0,'mashina4',2.0),
+  SIGN(164),MOVE(182,1,0,'mashina2'),LOG(198),
+  TREE(214,-1),CAR(214,1,'mashina1'),
+  SIGN(232),CAR(248,0,'mashina3'),CAR(248,1,'mashina2'),
+  LOG(264),MOVE(280,-1,0,'mashina4'),
+  SIGN(298),CAR(314,0,'mashina1'),
+  LOG(330),CAR(346,-1,'mashina2'),CAR(346,1,'mashina3'),
+  TREE(362,0),SIGN(378),LOG(394),
+  MOVE(410,0,1,'mashina1'),CAR(426,-1,'mashina4'),CAR(426,0,'mashina2'),
+  SIGN(442),LOG(458),TREE(474,1),CAR(474,0,'mashina3'),
+  SIGN(490),LOG(504)
+];
+const LEN=()=>AUTO()?CFG.lenAuto:CFG.len,CHK=()=>AUTO()?260:CHECK;
 
 /* ---------- картинки ---------- */
 const META={fon:{w:1080,h:778,hor:769.9},korabl:{w:2048,h:1080,ax:.4965,ay:.962},doroga:{w:3184,h:2496,center:1590},
   topol:{ax:.509},fonar:{ax:.849},brevno:{ax:.5},derevo:{ax:.5},mashina1:{ax:.5},mashina2:{ax:.5},mashina3:{ax:.5},mashina4:{ax:.5},znak:{ax:.5}};
-const IMG={};const NAMES=['fon','korabl','finish','doroga','dom0','dom1','dom2','dom3','topol','fonar','brevno','derevo','mashina1','mashina2','mashina3','mashina4','znak'];
+const IMG={};const NAMES=['fon','korabl','doroga','dom0','dom1','dom2','dom3','topol','fonar','brevno','derevo','mashina1','mashina2','mashina3','mashina4','znak'];
 const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=4'}))).then(()=>{if(!(GLW.init&&GLW.init()))buildMips()});
 const MIP={};
 function buildMips(){
@@ -375,14 +395,22 @@ function calibStep(dt){
 const ARM={pump:false,lo:.25,hi:.8,k:.5,up:.25,jumpUp:.35,laneOut:.55,laneIn:.3,duckIn:.7,duckOut:.4,win:2500};
 function detectArms(now,lm){
   const dt=IN.lastT?clamp((now-IN.lastT)/1000,.005,.25):1/30;IN.lastT=now;
-  IN.pose=!!(lm&&vis(lm[0],.5)&&inF(lm[11])&&inF(lm[12]));
-  IN.full=!!(IN.pose&&vis(lm[13],.4)&&vis(lm[14],.4));
+  // видно голову или плечи (при глубоком приседе вблизи плечи уходят за нижний край кадра — тогда хватает головы)
+  const noseOk=!!(lm&&vis(lm[0],.5)&&lm[0].y>0&&lm[0].y<1),shOk=!!(lm&&inF(lm[11])&&inF(lm[12]));
+  IN.pose=noseOk||shOk;
+  IN.full=!!(shOk&&vis(lm[13],.4)&&vis(lm[14],.4));
   IN.feet=IN.full;
-  if(!IN.pose){IN.sm=null;IN.mab=[];IN.upT=0;return}
+  if(!IN.pose){
+    // пропал из кадра сразу после того, как начал приседать — значит, сидит ниже кадра
+    if(IN.duck||(IN.drop||0)>.35){IN.lowT=(IN.lowT||0)+dt;if(!IN.duck&&IN.lowT>.05){IN.duck=true;IN.fx.d=now;logEv(now,'duck','ниже кадра');onDuck()}if(IN.lowT>3)IN.duck=false}
+    IN.sm=null;IN.mab=[];IN.upT=0;return}
+  IN.lowT=0;
   const vw=vid.videoWidth||4,vh=vid.videoHeight||3,X=i=>lm[i].x*vw,Y=i=>lm[i].y*vh;
-  const swp=Math.hypot(X(11)-X(12),Y(11)-Y(12));if(swp<4)return;
-  IN.T=IN.T?IN.T+(clamp(swp,IN.T*.8,IN.T*1.25)-IN.T)*Math.min(1,dt*3):swp;const U=IN.T;
-  const sy=(Y(11)+Y(12))/2,ny=Y(0);
+  if(shOk){const swp=Math.hypot(X(11)-X(12),Y(11)-Y(12));if(swp>=4)IN.T=IN.T?IN.T+(clamp(swp,IN.T*.8,IN.T*1.25)-IN.T)*Math.min(1,dt*3):swp}
+  if(!IN.T)return;const U=IN.T;
+  let sy;if(shOk){sy=(Y(11)+Y(12))/2;if(noseOk){const d=sy-Y(0);IN.nsOff=IN.nsOff==null?d:IN.nsOff+(d-IN.nsOff)*.1}}
+  else sy=Y(0)+(IN.nsOff!=null?IN.nsOff:.6*U);
+  const ny=noseOk?Y(0):sy-(IN.nsOff!=null?IN.nsOff:.6*U);
   // бег махами рук (сейчас выключен: в «Уклонах» камера бежит сама)
   if(ARM.pump&&IN.full){
     const wv=vis(lm[15],.05)&&vis(lm[16],.05);
@@ -404,13 +432,13 @@ function detectArms(now,lm){
   let base=1e9;for(const q of IN.dh)if(now-q[0]>400&&q[1]<base)base=q[1];
   const rise=base<1e9?(base-sy)/U:0;IN.rise=rise;                      // насколько плечи выше обычного
   // прыжок: обе руки вверх или настоящий подпрыгнуть
-  const upI=(w,e)=>(Y(w)<ny-ARM.up*U||lm[w].y<.03)&&Y(e)<sy;
+  const upI=(w,e)=>shOk&&(Y(w)<ny-ARM.up*U||lm[w].y<.03)&&Y(e)<sy;
   const upL=upI(15,13),upR=upI(16,14);
   IN.upT=upL&&upR?IN.upT+dt:0;
   if(IN.jarm&&(IN.upT>.08||rise>ARM.jumpUp)&&now-IN.jumpT>600){IN.jarm=false;IN.jumpT=now;IN.fx.j=now;logEv(now,'jump',IN.upT>.08?'руки':'прыжок');onJump()}
   else if(!IN.jarm&&!upL&&!upR&&rise<.15)IN.jarm=true;
   // наклон: сдвиг головы относительно обычного положения
-  IN.hx=(IN.hx==null?X(0):IN.hx+(X(0)-IN.hx)*Math.min(1,dt*7));
+  const hxr=noseOk?X(0):(X(11)+X(12))/2;IN.hx=(IN.hx==null?hxr:IN.hx+(hxr-IN.hx)*Math.min(1,dt*7));
   const cx=IN.hx,S=IN.flip?1:-1;IN.cx=cx;if(!IN.baseX)IN.baseX=cx;
   IN.off=S*(cx-IN.baseX)/U;
   if(MODE==='run'&&IN.lane===0&&Math.abs(IN.off)<.2)IN.baseX+=(cx-IN.baseX)*Math.min(1,dt/4);
@@ -452,14 +480,12 @@ function calibStepArms(dt){
 
 /* ---------- бег ---------- */
 let G=null;
-// в режиме «Руки» добавляются упавшие дорожные знаки, под которыми надо присесть
-const DUCKS=[{z:117,t:'duck',tut:'duck'},{z:207,t:'duck'},{z:274,t:'duck'}];
-function mkObst(){const L=IN.src==='cam'&&CTRL==='arms'?OBST.concat(DUCKS).sort((a,b)=>a.z-b.z):OBST;return L.map(o=>Object.assign({},o,{done:false,cleared:false,warned:false}))}
+function mkObst(){const L=AUTO()?OBST_AUTO:OBST;return L.map(o=>Object.assign({},o,{done:false,cleared:false,warned:false}))}
 function onDuck(){
   if(MODE!=='run'||!G||G.end)return;
   if(G.tut&&G.tut.type==='duck'){const o=G.tut.o;o.cleared=true;o.pend=true;G.tut=null;G.boost=1.5;G.started=true;say('ОТЛИЧНО!','good');snd('good');return}
   // знак впереди близко: присед засчитан, камера пройдёт под ним
-  for(const o of G.ob)if(!o.done&&!o.cleared&&o.t==='duck'){if(o.z-G.dist<G.v*CFG.jumpWin+3.5){o.cleared=true;o.pend=true}break}
+  for(const o of G.ob)if(!o.done&&!o.cleared&&o.t==='duck'){if(o.z-G.dist<G.v*1.6+4){o.cleared=true;o.pend=true}break}
 }
 // «Уклоны»: камера бежит сама, игрок только уворачивается, прыгает и приседает
 const AUTO=()=>IN.src==='cam'&&CTRL==='arms';
@@ -507,7 +533,7 @@ function stepRun(dt){
   G.t+=dt;G.msgT-=dt;G.msgAge+=dt;G.shake=Math.max(0,G.shake-dt*2.5);G.hurt=Math.max(0,G.hurt-dt*1.8);
   if(G.end){G.endT+=dt;G.v*=Math.pow(.2,dt);G.dist+=G.v*dt;if(G.endT>2.6)finish();return}
   // камера на месте?
-  const lost=IN.src==='cam'&&(CTRL==='arms'?!IN.pose:(!IN.pose||!IN.full));
+  const lost=IN.src==='cam'&&(CTRL==='arms'?(!IN.pose&&!IN.duck):(!IN.pose||!IN.full));
   G.duckF=Math.max(0,(G.duckF||0)-dt);G.duckA=(G.duckA||0)+((((IN.src==='cam'&&CTRL==='arms'&&IN.duck)||G.duckF>0)?1:0)-(G.duckA||0))*Math.min(1,dt*10);
   IN.lostT=lost?IN.lostT+dt:0;
   // темп бега -> скорость
@@ -515,7 +541,7 @@ function stepRun(dt){
   let cad=IN.src==='demo'?(G.started?2.6:0):cadence();
   let vt;
   if(AUTO()){
-    vt=CFG.autoV0+(CFG.autoV1-CFG.autoV0)*clamp(G.dist/CFG.len,0,1);   // к концу быстрее
+    vt=CFG.autoV0+(CFG.autoV1-CFG.autoV0)*clamp(G.dist/LEN(),0,1);   // к концу быстрее
     if(G.ready>0){G.ready-=dt;vt=0;if(G.ready<=0)say('ВПЕРЁД!','go')}
     if(IN.lostT>.5)vt=0;                                             // игрока не видно — ждём
   }else{vt=Math.min(CFG.vmax,cad*CFG.kStep);if(IN.src==='cam'&&!G.started)vt=0}
@@ -544,6 +570,9 @@ function stepRun(dt){
       if(rz<stopAt+G.v*.6){G.tut={type:o.tut,o};snd('warn')}
     }
     if(!o.tut&&!o.warned&&rz<24){o.warned=true;if(o.t==='log'||o.t==='duck'||o.lane===G.lane)snd('warn')}
+    // машина выезжает в соседнюю полосу, когда до неё ~22 м
+    if(o.mv){if(o.mvS==null&&rz<o.mv.at){o.mvS=G.t;o.from=o.lane;snd('warn')}
+      if(o.mvS!=null){const k=clamp((G.t-o.mvS)/o.mv.dur,0,1),e=k*k*(3-2*k);o.xc=o.from+(o.mv.to-o.from)*e;if(k>=.5)o.lane=o.mv.to}}
     if(o.pend&&rz<3.4){o.pend=false;if(o.t==='duck')G.duckF=.9;else hop()}
     if(rz<=.6){
       o.done=true;
@@ -558,14 +587,14 @@ function stepRun(dt){
       }
     }
   }
-  if(G.dist>=CFG.len){G.dist=CFG.len;WON=true;G.end='win';G.endT=0;snd('win');say('ДОБЕЖАЛ!','ko',3)}
+  if(G.dist>=LEN()){G.dist=LEN();WON=true;G.end='win';G.endT=0;snd('win');say('ДОБЕЖАЛ!','ko',3)}
 }
 function hit(t){logEv(now_(),'hit',t,+G.dist.toFixed(1));G.hits++;G.stumble=CFG.stumble;G.shake=1;G.hurt=1;G.v=0;snd('crash');say(t,'bad',1.3)}
 function finish(){
   MODE='res';show('res');cw.className='off';$('bLog').classList.toggle('hide',!(IN.src==='cam'&&IN.log.length>30));
   const used=CFG.time-G.time,mm=Math.floor(used/60),ss=Math.floor(used%60);
   if(G.end==='win'){$('rt').textContent='Добежал до корабля!';$('rs').innerHTML='Время: <b>'+mm+':'+String(ss).padStart(2,'0')+'</b><br>Прыжков: <b>'+G.jumps+'</b><br>Столкновений: <b>'+G.hits+'</b><br>Из двери корабля выходит краб…';$('bAgain').textContent='Пробежать ещё раз';$('bAgain').className='link';$('bNext').classList.remove('hide')}
-  else{const left=Math.max(0,Math.round(CFG.len-G.dist));$('rt').textContent='Время вышло';$('rs').innerHTML='До корабля оставалось <b>'+left+' м</b>.<br>'+(G.dist>=CHECK?'Следующая попытка начнётся с середины пути.':'Совет: беги чаще и поднимай колени выше.');$('bAgain').textContent=G.dist>=CHECK?'Ещё раз (с середины)':'Ещё раз';$('bAgain').className='big';$('bNext').classList.add('hide')}
+  else{const left=Math.max(0,Math.round(LEN()-G.dist));$('rt').textContent='Время вышло';$('rs').innerHTML='До корабля оставалось <b>'+left+' м</b>.<br>'+(G.dist>=CHK()?'Следующая попытка начнётся с середины пути.':'Совет: беги чаще и поднимай колени выше.');$('bAgain').textContent=G.dist>=CHK()?'Ещё раз (с середины)':'Ещё раз';$('bAgain').className='big';$('bNext').classList.add('hide')}
 }
 
 /* ---------- отрисовка мира ---------- */
@@ -573,15 +602,16 @@ const LAWN='#4a4634',HAZE='rgb(80,84,92)';
 let EYEc=CFG.eye;
 function drawBg(){
   const im=IMG.fon;cx.fillStyle='#2a2d36';cx.fillRect(0,0,W,HOR+2);if(!im)return;
-  const p=G?clamp(G.dist/CFG.len,0,1):0,zf=1+.08*p;
+  const p=G?clamp(G.dist/LEN(),0,1):0,zf=1+.08*p;
   const s0=Math.max(W/META.fon.w,(HOR+2)/META.fon.hor),s=s0*zf;
   cx.drawImage(im,W/2-META.fon.w/2*s,HOR-META.fon.hor*s,META.fon.w*s,META.fon.h*s);
 }
 // корабль в конце улицы: отдельный слой, растёт, пока подбегаешь; дверь точно на середине дороги
-const SHIP={start:.8,z0:CFG.len*1.4};
+const SHIP={start:.8,gap:45};let SHREL=1e9;
+const shipZ=()=>LEN()+SHIP.gap;
 function drawShip(dist,camX){
   const im=IMG.korabl;if(!im)return;const M=META.korabl;
-  const zp=Math.max(25,SHIP.z0-dist),S=SHIP.start*W*SHIP.z0/zp,Hs=S*M.h/M.w;
+  const zp=Math.max(8,shipZ()-dist),S=SHIP.start*W*shipZ()/zp,Hs=S*M.h/M.w;
   const sx=CX-camX*F/zp,base=HOR+EYEc*F/zp;
   cx.drawImage(im,sx-M.ax*S,base-M.ay*Hs,S,Hs);
 }
@@ -592,7 +622,7 @@ function drawRoad(dist,camX){
   for(let y=HOR+1;y<H;){
     const dy=y+.5-HOR,rh=LITE||dy>160?2:1;
     const z=F*EYEc/dy;
-    if(z>300){y+=rh;continue}
+    if(z>Math.min(300,SHREL+5)){y+=rh;continue}
     const span=W*z/F*PXM,u0=RC+((0-CX)*z/F+camX)*PXM;
     const hf=span/(W*DPR),vf=F*EYEc/(dy*dy)*PXM/DPR;
     const k=clamp(Math.floor(Math.log2(Math.max(hf,vf,1))),0,L.length-1),sk=1<<k,im=L[k];
@@ -616,7 +646,7 @@ function drawEnds(dist,camX){
   for(const side of[1,-1]){
     const XW=side>0?8.0:-7.6,SQ=side>0?WSEQ.r:WSEQ.l,list=[];
     const k0=Math.floor((dist-20)/SQ.total);
-    for(let k=k0;k<=k0+Math.ceil(190/SQ.total)+1;k++)for(const q of SQ.segs){const z=k*SQ.total+q.z0-dist;if(z>2&&z<170)list.push({z,q})}
+    for(let k=k0;k<=k0+Math.ceil(190/SQ.total)+1;k++)for(const q of SQ.segs){const z=k*SQ.total+q.z0-dist;if(z>2&&z<Math.min(170,SHREL))list.push({z,q})}
     list.sort((a,b)=>b.z-a.z);
     for(const {z,q} of list){
       const Wd=WALLS[q.i],L=MIP['dom'+q.i];if(!L)continue;
@@ -638,7 +668,7 @@ function drawWalls(dist,camX){
     const XW=side>0?8.0:-7.6,SQ=side>0?WSEQ.r:WSEQ.l;
     for(let x=side>0?Math.ceil(CX+2):Math.floor(CX-2-step);side>0?x<W:x>-step;x+=side*step){
       const dx=(x+step/2-CX)/F;if(dx*side<=0)continue;
-      const z=(XW-camX)/dx;if(z<1||z>170)continue;
+      const z=(XW-camX)/dx;if(z<1||z>Math.min(170,SHREL))continue;
       const zz=(((dist+z)%SQ.total)+SQ.total)%SQ.total;let sg=SQ.segs[0];for(const q of SQ.segs)if(zz>=q.z0)sg=q;if(zz>sg.z0+sg.len)continue;
       const Wd=WALLS[sg.i],L=MIP['dom'+sg.i];if(!L)continue;
       const WALLH=Wd.h/Wd.pxm,top=HOR-(WALLH-EYEc)*F/z,bot=HOR+EYEc*F/z;
@@ -659,7 +689,7 @@ function decor(d0,d1){
   return out;
 }
 function drawSprite(s,dist,camX){
-  const im=IMG[s.img];if(!im)return;const rz=s.z-dist;if(rz<(s.near||1.2)||rz>140)return;
+  const im=IMG[s.img];if(!im)return;const rz=s.z-dist;if(rz<(s.near||1.2)||rz>Math.min(140,SHREL))return;
   let hpx,wpx;
   if(s.w){wpx=s.w*F/rz;hpx=wpx*im.height/im.width}else{hpx=s.h*F/rz;wpx=hpx*im.width/im.height}
   const sx=CX+(s.x-camX)*F/rz,sy=HOR+EYEc*F/rz;
@@ -733,21 +763,21 @@ const GLW=(function(){
     const cw=Math.round(W*DPR),ch=Math.round(H*DPR);if(R.cv.width!==cw||R.cv.height!==ch){R.cv.width=cw;R.cv.height=ch}
     nv=0;DL.length=0;const E=EYEc;
     // небо
-    if(TX.fon){const p=G?clamp(G.dist/CFG.len,0,1):0,zf=1+.08*p,s=Math.max(W/META.fon.w,(HOR+2)/META.fon.hor)*zf;
+    if(TX.fon){const p=G?clamp(G.dist/LEN(),0,1):0,zf=1+.08*p,s=Math.max(W/META.fon.w,(HOR+2)/META.fon.hor)*zf;
       rect2(TX.fon,W/2-META.fon.w/2*s,HOR-META.fon.hor*s,META.fon.w*s,META.fon.h*s,pa(1),0,0,1,1)}
     // газон до горизонта и дорога
     rect2(TX.white,0,HOR,W,H-HOR,[.29,.275,.204,1],0,0,1,1);
-    if(TX.doroga){const D=META.doroga,PXM=194,xl=-D.center/PXM-camX,xr=(D.w-D.center)/PXM-camX,y=-E,zn=.3,zf=300,k=PXM/D.h;
+    if(TX.doroga){const D=META.doroga,PXM=194,xl=-D.center/PXM-camX,xr=(D.w-D.center)/PXM-camX,y=-E,zn=.3,zf=Math.max(1,Math.min(300,SHREL+5)),k=PXM/D.h;
       let b=-dist*k;b-=Math.floor(b);
       quad(P3,TX.doroga,pa(1),NOF,NOD,[xl,y,zf,0,b-zf*k],[xr,y,zf,1,b-zf*k],[xr,y,zn,1,b-zn*k],[xl,y,zn,0,b-zn*k])}
     // корабль
-    if(TX.korabl){const M=META.korabl,zp=Math.max(25,SHIP.z0-dist),S=SHIP.start*W*SHIP.z0/zp,Hs=S*M.h/M.w,sx=CX-camX*F/zp,base=HOR+E*F/zp;
+    if(TX.korabl){const M=META.korabl,zp=Math.max(8,shipZ()-dist),S=SHIP.start*W*shipZ()/zp,Hs=S*M.h/M.w,sx=CX-camX*F/zp,base=HOR+E*F/zp;
       rect2(TX.korabl,sx-M.ax*S,base-M.ay*Hs,S,Hs,pa(1),0,0,1,1)}
     // ближние торцы домов (плоскость поперёк улицы — рисуется как обычный прямоугольник)
     for(const side of[1,-1]){
       const XW=side>0?8.0:-7.6,SQ=side>0?WSEQ.r:WSEQ.l,list=[];
       const k0=Math.floor((dist-20)/SQ.total);
-      for(let k=k0;k<=k0+Math.ceil(190/SQ.total)+1;k++)for(const q of SQ.segs){const z=k*SQ.total+q.z0-dist;if(z>2&&z<170)list.push({z,q})}
+      for(let k=k0;k<=k0+Math.ceil(190/SQ.total)+1;k++)for(const q of SQ.segs){const z=k*SQ.total+q.z0-dist;if(z>2&&z<Math.min(170,SHREL))list.push({z,q})}
       list.sort((a,b)=>b.z-a.z);
       for(const {z,q} of list){
         const Wd=WALLS[q.i],t=TX['dom'+q.i];if(!t)continue;
@@ -763,16 +793,16 @@ const GLW=(function(){
       const XW=side>0?8.0:-7.6,SQ=side>0?WSEQ.r:WSEQ.l,x=XW-camX;
       const k0=Math.floor((dist-5)/SQ.total);
       for(let k=k0;k<=k0+Math.ceil(180/SQ.total)+1;k++)for(const q of SQ.segs){
-        const zs=k*SQ.total+q.z0-dist,ze=zs+q.len;if(ze<.3||zs>172)continue;
+        const zs=k*SQ.total+q.z0-dist,ze=zs+q.len;if(ze<.3||zs>Math.min(172,SHREL))continue;
         const Wd=WALLS[q.i],t=TX['dom'+q.i];if(!t)continue;
-        const za=Math.max(zs,.3),zb=Math.min(ze,172),U=z=>{const off=(z-zs)/q.len;return side>0?1-off:off};
+        const za=Math.max(zs,.3),zb=Math.min(ze,172,SHREL),U=z=>{const off=(z-zs)/q.len;return side>0?1-off:off};
         const yt=Wd.h/Wd.pxm-E,yb=-E,ua=U(za),ub=U(zb);
         quad(P3,t,pa(1),[130,170],NOD,[x,yt,zb,ub,0],[x,yt,za,ua,0],[x,yb,za,ua,1],[x,yb,zb,ub,1]);
       }
     }
     // тополя, фонари, препятствия (уже отсортированы от дальних к ближним)
     for(const s of sp){
-      const t=TX[s.img],im=IMG[s.img];if(!t||!im)continue;const rz=s.z-dist;if(rz<(s.near||1.2)||rz>140)continue;
+      const t=TX[s.img],im=IMG[s.img];if(!t||!im)continue;const rz=s.z-dist;if(rz<(s.near||1.2)||rz>Math.min(140,SHREL))continue;
       let hpx,wpx;if(s.w){wpx=s.w*F/rz;hpx=wpx*im.height/im.width}else{hpx=s.h*F/rz;wpx=hpx*im.width/im.height}
       const sx=CX+(s.x-camX)*F/rz,sy=HOR+E*F/rz;if(sx+wpx<-50||sx-wpx>W+50)continue;
       const ax=(META[s.img]&&META[s.img].ax)||.5,axx=s.flip?1-ax:ax,a=rz>100?clamp((140-rz)/40,0,1):1;
@@ -811,8 +841,8 @@ function drawWorld(){
   if(G)for(const o of G.ob){if(o.done&&o.z-dist<1.2)continue;
     if(o.t==='log')sp.push({img:'brevno',x:0,z:o.z,w:6.0});
     else if(o.t==='duck')sp.push({img:'znak',x:0,z:o.z,w:9.35,ns:true,near:.65});
-    else sp.push({img:o.img,x:o.lane*CFG.lane,z:o.z,w:o.w});}
-  sp.sort((a,b)=>b.z-a.z);
+    else sp.push({img:o.img,x:(o.xc!=null?o.xc:o.lane)*CFG.lane,z:o.z,w:o.w});}
+  sp.sort((a,b)=>b.z-a.z);SHREL=shipZ()-dist;
   if(GLW.ok&&GLW.ready&&GLW.frame(dist,camX,sp)){
     // слой WebGL лежит под холстом с надписями; тряску и наклон камеры повторяем CSS-трансформом
     const m=cx.getTransform(),k=1/DPR,t='matrix('+[m.a*k,m.b*k,m.c*k,m.d*k,m.e*k,m.f*k].map(v=>+v.toFixed(5)).join(',')+')';
@@ -865,7 +895,8 @@ function drawHints(){
     if(o&&o.z-G.dist<24&&o.z-G.dist>1){
       if(o.t==='log'){text='ПРЫГАЙ!';dirs=['u']}
       else if(o.t==='duck'){text='ПРИСЯДЬ!';dirs=['d']}
-      else if(o.lane===G.lane){text='В СТОРОНУ!';dirs=G.lane===0?['l','r']:G.lane<0?['r']:['l']}
+      else{const bl=new Set();for(const q of G.ob)if(!q.done&&(q.t==='car'||q.t==='tree')&&Math.abs(q.z-o.z)<1.5)bl.add(q.lane);
+        if(bl.has(G.lane)){const fr=[-1,0,1].filter(l=>!bl.has(l));text='В СТОРОНУ!';dirs=[...new Set(fr.map(l=>l<G.lane?'l':'r'))]}}
     }
   }
   if(!text)return;
@@ -885,14 +916,14 @@ function drawHUD(){
   const low=G.time<=10||(G.stumble>0&&(G.t*8)%1<.5),fs=Math.round(clamp(W*.11,34,50));
   juicy(str,W/2,top+fs*.62,fs,low?'bad':'good',1);
   // путь до корабля
-  const by=top+fs*1.32,bx=16,bw=W-32-(IN.src==='cam'?0:0),bh=14,p=clamp((G.dist-0)/CFG.len,0,1);
+  const by=top+fs*1.32,bx=16,bw=W-32-(IN.src==='cam'?0:0),bh=14,p=clamp((G.dist-0)/LEN(),0,1);
   rrect(bx-3,by-3,bw+6,bh+6,10);cx.fillStyle='#120408';cx.fill();cx.lineWidth=2;cx.strokeStyle='#ffe9a8';cx.stroke();
   const gr=cx.createLinearGradient(0,by,0,by+bh);gr.addColorStop(0,'#fffbd0');gr.addColorStop(.4,'#ffe03a');gr.addColorStop(1,'#ff7a00');
   rrect(bx,by,Math.max(bh,bw*p),bh,7);cx.fillStyle=gr;cx.fill();
-  if(G.from>0){const cxp=bx+bw*CHECK/CFG.len;cx.fillStyle='rgba(255,255,255,.7)';cx.fillRect(cxp-1,by-2,2,bh+4)}
+  if(G.from>0){const cxp=bx+bw*CHK()/LEN();cx.fillStyle='rgba(255,255,255,.7)';cx.fillRect(cxp-1,by-2,2,bh+4)}
   // бегун и корабль на полоске
   cx.beginPath();cx.arc(bx+Math.max(bh/2,bw*p),by+bh/2,bh*.85,0,7);cx.fillStyle='#fff';cx.fill();cx.lineWidth=3;cx.strokeStyle='#120408';cx.stroke();
-  const left=Math.max(0,Math.round(CFG.len-G.dist));cx.font='700 14px Rubik,sans-serif';cx.textAlign='right';cx.textBaseline='middle';cx.lineWidth=3;cx.strokeStyle='rgba(0,0,0,.75)';cx.strokeText('до корабля '+left+' м',bx+bw,by+bh+16);cx.fillStyle='#fff';cx.fillText('до корабля '+left+' м',bx+bw,by+bh+16);
+  const left=Math.max(0,Math.round(LEN()-G.dist));cx.font='700 14px Rubik,sans-serif';cx.textAlign='right';cx.textBaseline='middle';cx.lineWidth=3;cx.strokeStyle='rgba(0,0,0,.75)';cx.strokeText('до корабля '+left+' м',bx+bw,by+bh+16);cx.fillStyle='#fff';cx.fillText('до корабля '+left+' м',bx+bw,by+bh+16);
   // скорость бега
   const sy=by+bh+16,sw=Math.min(W*.5,200),sx=16,v=clamp(G.v/CFG.vmax,0,1);
   cx.font='700 13px Rubik,sans-serif';cx.textAlign='left';cx.fillStyle='#fff';cx.strokeStyle='rgba(0,0,0,.7)';cx.lineWidth=3;cx.strokeText('БЕГ',sx,sy);cx.fillText('БЕГ',sx,sy);
@@ -902,7 +933,6 @@ function drawRun(){
   const sh=G.shake>0?G.shake*12:0;cx.save();if(sh)cx.translate((Math.random()-.5)*sh,(Math.random()-.5)*sh);
   const roll=Math.min(1,G.v/5)*.011*Math.sin(G.ph);if(roll){cx.translate(W/2,HOR);cx.rotate(roll);cx.scale(1.03,1.03);cx.translate(-W/2,-HOR)}
   drawWorld();
-  if(G.end==='win'){const k=clamp(G.endT/.9,0,1),e=k*k*(3-2*k);drawFinish(e,1.12-.12*e)}
   cx.restore();
   if(G.hurt>0){const g=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.7);g.addColorStop(0,'rgba(255,0,0,0)');g.addColorStop(1,'rgba(220,0,0,'+(.6*G.hurt)+')');cx.fillStyle=g;cx.fillRect(0,0,W,H)}
   drawHints();drawHUD();
@@ -920,7 +950,7 @@ function drawRun(){
 function drawFinish(a,zoom){const im=IMG.finish;if(!im)return;const s=Math.max(W/im.width,H/im.height)*zoom,w=im.width*s,h=im.height*s;cx.globalAlpha=a;cx.drawImage(im,(W-w)/2,(H-h)*.5,w,h);cx.globalAlpha=1}
 let WON=false;
 function drawIdle(){
-  if(WON&&MODE==='res')drawFinish(1,1);else drawWorld();cx.fillStyle='rgba(10,15,30,.35)';cx.fillRect(0,0,W,H);
+  drawWorld();cx.fillStyle='rgba(10,15,30,.35)';cx.fillRect(0,0,W,H);
 }
 
 /* ---------- цикл ---------- */
@@ -943,13 +973,13 @@ function startDemo(from){audioOn();keepAwake();musStart();IN.src='demo';IN.lane=
 setLevel(LEVEL);$('lv1').onclick=()=>setLevel(1);$('lv2').onclick=()=>setLevel(2);setCtrl(CTRL);$('cLegs').onclick=()=>setCtrl('legs');$('cArms').onclick=()=>setCtrl('arms');
 $('bDemo').onclick=()=>startDemo();$('bErrDemo').onclick=()=>startDemo();
 $('bRetry').onclick=()=>{startCam()};
-$('bAgain').onclick=()=>{const from=G&&G.end==='time'&&G.dist>=CHECK?CHECK:0;
+$('bAgain').onclick=()=>{const from=G&&G.end==='time'&&G.dist>=CHK()?CHK():0;
   if(IN.src==='cam'&&stream){IN.steps=[];startRun(from)}else if(IN.src==='cam'){startCam()}else startDemo(from)};
 $('bMenu').onclick=()=>{stopCam();musStop();MODE='start';G=null;show('start')};
 $('bMus').onclick=e=>{e.preventDefault();musToggle()};
 // запись движений: по ней можно точно подстроить распознавание под конкретного игрока и телефон
 $('bLog').onclick=async()=>{
-  const d={v:'beg v13',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
+  const d={v:'beg v14',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
     res:G?{dist:+G.dist.toFixed(1),hits:G.hits,jumps:G.jumps,end:G.end}:null};
   const txt=JSON.stringify(d),name='beg_dvizheniya_'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.txt';
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}
