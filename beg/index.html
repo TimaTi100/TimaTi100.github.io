@@ -64,16 +64,16 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="gw" class="off"></canvas><canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v12</div>
+<div id="ver">бег · прототип v13</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
   <div><h1>Бег к кораблю</h1><p class="sub">Корабль рухнул в конце улицы. Беги туда, пока не стало поздно.</p></div>
   <div class="sp"></div>
   <div class="card">
-    <p class="rules" id="ruA">🙌 <b>Маши руками</b> попеременно, как при беге. Чем чаще машешь, тем быстрее бег.<br>↔️ Машина или дерево на пути — <b>наклонись влево или вправо</b>.<br>⬆️ Бревно — <b>подними обе руки вверх</b>.<br>⬇️ Знак низко над дорогой — <b>присядь</b>.<br>⏱ На дорогу 90 секунд.<br>📱 Поставь телефон вертикально на уровне груди и отойди примерно на метр: нужны голова, плечи и руки.</p>
+    <p class="rules" id="ruA">🏃 <b>Камера бежит сама</b>, твоя задача — вовремя уворачиваться.<br>↔️ Машина или дерево на пути — <b>наклонись или шагни в сторону</b>.<br>⬆️ Бревно — <b>подними обе руки вверх</b> или подпрыгни.<br>⬇️ Знак низко над дорогой — <b>присядь</b>.<br>📱 Поставь телефон вертикально на уровне груди и отойди примерно на метр: нужны голова, плечи и руки.</p>
     <p class="rules" id="ruL">🏃 <b>Беги на месте</b>, легко, как трусцой. Чем чаще шаги, тем быстрее бег.<br>↔️ Машина или дерево на пути — <b>шагни влево или вправо</b>.<br>⬆️ Бревно — <b>подпрыгни на месте</b>, вверх, не вперёд.<br>⏱ На дорогу 90 секунд.<br>📱 Поставь телефон вертикально на уровне пояса и отойди на 2 метра. Убери всё, обо что можно споткнуться.</p>
-    <div class="lv"><button class="lvb" id="cLegs">Ноги<small>бег на месте</small></button><button class="lvb" id="cArms">Руки<small>махать руками</small></button></div>
+    <div class="lv"><button class="lvb" id="cLegs">Ноги<small>бег на месте</small></button><button class="lvb" id="cArms">Уклоны<small>камера бежит сама</small></button></div>
     <div class="lv" id="lvRow"><button class="lvb" id="lv1">Лёгкий<small>лёгкий бег на месте</small></button><button class="lvb" id="lv2">Сложный<small>колени высоко</small></button></div>
     <button class="pill hide" id="bMus">🎵 Музыка: вкл</button>
     <button class="big" id="bCam">Поехали</button>
@@ -99,7 +99,7 @@ const MP=window.MP_BASE||'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0
 const MODEL=window.MODEL_URL||'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
 /* ---------- настройки бега (первая игра — щадящая) ---------- */
-const CFG={time:90,len:330,vmax:7.5,kStep:2.5,eye:2.6,lane:1.5,
+const CFG={time:90,len:330,vmax:7.5,kStep:2.5,autoV0:5.5,autoV1:7.5,eye:2.6,lane:1.5,
   stepUp:.14,jumpUp:.30,laneOut:.7,laneIn:.4,jumpWin:1.1,stumble:1.1};
 // препятствия: z — метры от клуба; lane: -1 слева, 0 по центру, 1 справа
 const OBST=[
@@ -372,7 +372,7 @@ function calibStep(dt){
    Прыжок — обе руки вверх: кисти выше головы (или ушли за верх кадра) и оба локтя выше плеч.
    В сторону — наклон корпуса (сдвиг головы). Присесть — по-настоящему присесть: плечи резко ниже обычного.
    Всё меряем в ширинах плеч: игрок стоит близко, примерно в метре от телефона. */
-const ARM={lo:.25,hi:.8,k:.5,up:.25,laneOut:.55,laneIn:.3,duckIn:.9,duckOut:.5,win:2500};
+const ARM={pump:false,lo:.25,hi:.8,k:.5,up:.25,jumpUp:.35,laneOut:.55,laneIn:.3,duckIn:.7,duckOut:.4,win:2500};
 function detectArms(now,lm){
   const dt=IN.lastT?clamp((now-IN.lastT)/1000,.005,.25):1/30;IN.lastT=now;
   IN.pose=!!(lm&&vis(lm[0],.5)&&inF(lm[11])&&inF(lm[12]));
@@ -383,8 +383,8 @@ function detectArms(now,lm){
   const swp=Math.hypot(X(11)-X(12),Y(11)-Y(12));if(swp<4)return;
   IN.T=IN.T?IN.T+(clamp(swp,IN.T*.8,IN.T*1.25)-IN.T)*Math.min(1,dt*3):swp;const U=IN.T;
   const sy=(Y(11)+Y(12))/2,ny=Y(0);
-  // бег: разница высоты кистей (кисти не видно — локтей)
-  if(IN.full){
+  // бег махами рук (сейчас выключен: в «Уклонах» камера бежит сама)
+  if(ARM.pump&&IN.full){
     const wv=vis(lm[15],.05)&&vis(lm[16],.05);
     const raw=wv?(Y(16)-Y(15))/U:1.5*(Y(14)-Y(13))/U;          // > 0 — левая рука выше
     IN.mab.push([now,raw]);while(IN.mab.length>1&&now-IN.mab[0][0]>DET.ma)IN.mab.shift();
@@ -399,12 +399,16 @@ function detectArms(now,lm){
       if(both)onStep(now,sw>0?0:1);else{IN.streak=0;logEv(now,'one',+IN.sv.toFixed(2),+(dL/U).toFixed(2),+(dR/U).toFixed(2))}
     }
   }else{IN.sm=null;IN.mab=[]}
-  // прыжок: обе руки вверх
+  // высота плеч: история за 2.5 с (для приседа и настоящего прыжка)
+  IN.dh.push([now,sy]);while(IN.dh.length&&now-IN.dh[0][0]>ARM.win)IN.dh.shift();
+  let base=1e9;for(const q of IN.dh)if(now-q[0]>400&&q[1]<base)base=q[1];
+  const rise=base<1e9?(base-sy)/U:0;IN.rise=rise;                      // насколько плечи выше обычного
+  // прыжок: обе руки вверх или настоящий подпрыгнуть
   const upI=(w,e)=>(Y(w)<ny-ARM.up*U||lm[w].y<.03)&&Y(e)<sy;
   const upL=upI(15,13),upR=upI(16,14);
   IN.upT=upL&&upR?IN.upT+dt:0;
-  if(IN.jarm&&IN.upT>.08&&now-IN.jumpT>600){IN.jarm=false;IN.jumpT=now;IN.fx.j=now;logEv(now,'jump');onJump()}
-  else if(!IN.jarm&&!upL&&!upR)IN.jarm=true;
+  if(IN.jarm&&(IN.upT>.08||rise>ARM.jumpUp)&&now-IN.jumpT>600){IN.jarm=false;IN.jumpT=now;IN.fx.j=now;logEv(now,'jump',IN.upT>.08?'руки':'прыжок');onJump()}
+  else if(!IN.jarm&&!upL&&!upR&&rise<.15)IN.jarm=true;
   // наклон: сдвиг головы относительно обычного положения
   IN.hx=(IN.hx==null?X(0):IN.hx+(X(0)-IN.hx)*Math.min(1,dt*7));
   const cx=IN.hx,S=IN.flip?1:-1;IN.cx=cx;if(!IN.baseX)IN.baseX=cx;
@@ -415,16 +419,15 @@ function detectArms(now,lm){
   else if(L===-1){if(o>ARM.laneOut)L=1;else if(o>-ARM.laneIn)L=0}
   else{if(o<-ARM.laneOut)L=-1;else if(o<ARM.laneIn)L=0}
   if(L!==IN.lane){IN.lane=L;IN.fx.ln=now;logEv(now,'lane',L);onLane(L)}
-  // присед: плечи ниже самого высокого положения за 2.5 с
-  IN.dh.push([now,sy]);while(IN.dh.length&&now-IN.dh[0][0]>ARM.win)IN.dh.shift();
-  let top=1e9;for(const q of IN.dh)if(q[1]<top)top=q[1];
-  const drop=(sy-top)/U;IN.drop=drop;
-  IN.dkT=drop>ARM.duckIn&&IN.upT===0?(IN.dkT||0)+dt:0;
+  // присед: плечи ниже обычной высоты (медиана за 2.5 с — короткие прыжки и приседы её не сдвигают)
+  const hs=IN.dh.map(q=>q[1]).sort((a,b)=>a-b),med=hs[hs.length>>1];
+  const drop=(sy-med)/U;IN.drop=drop;
+  IN.dkT=drop>ARM.duckIn&&IN.upT===0&&now-IN.jumpT>600?(IN.dkT||0)+dt:0;
   if(!IN.duck&&IN.dkT>.1){IN.duck=true;IN.fx.d=now;logEv(now,'duck');onDuck()}
   else if(IN.duck&&drop<ARM.duckOut)IN.duck=false;
 }
 // калибровка для рук
-const CTA=[['Встань перед телефоном','Отойди примерно на метр: в кадре нужны голова, плечи и руки. Опусти руки и постой спокойно'],['Наклонись влево','Так я пойму, где лево и где право'],['Выпрямись','Встань ровно, как в начале'],['Помаши руками, как при беге','Левая вверх, правая вниз, и наоборот'],['Подними обе руки вверх','Так ты будешь прыгать через брёвна'],['Готово!','Беги к кораблю!']];
+const CTA=[['Встань перед телефоном','Отойди примерно на метр: в кадре нужны голова, плечи и руки. Постой спокойно'],['Наклонись влево','Или шагни влево. Так я пойму, где лево и где право'],['Выпрямись','Встань ровно, как в начале'],['Подними обе руки вверх','Так ты будешь прыгать через брёвна. Можно и просто подпрыгнуть'],['Присядь','Как на стул. Так ты будешь проходить под знаками'],['Готово!','Камера побежит сама. Уворачивайся!']];
 function calibStepArms(dt){
   C.t+=dt;
   if(C.k===0){
@@ -437,20 +440,12 @@ function calibStepArms(dt){
   }else if(C.k===2){
     if(IN.pose&&Math.abs(IN.off)<ARM.laneIn){C.hold+=dt;if(C.hold>.3){IN.lane=0;cnext()}}else C.hold=0;
   }else if(C.k===3){
-    const g=Math.max(.15,IN.noise*3),v=IN.sv,cs=C.cs;
-    if(!IN.full){if(C.t>5)hint('Не вижу руки. Отойди чуть дальше');return}
-    if(cs.d>=0){if(v>cs.h)cs.h=v;else if(cs.h-v>g){C.pk.push(cs.h-v);cs.d=-1;cs.l=v}}
-    if(cs.d<=0){if(v<cs.l)cs.l=v;else if(v-cs.l>g){C.pk.push(v-cs.l);cs.d=1;cs.h=v}}
-    if(C.pk.length>=8&&C.t>3||C.t>20){
-      const m=C.pk.length>=3?C.pk.slice().sort((a,b)=>a-b)[Math.floor(C.pk.length*.75)]:0;
-      let t=Math.max(ARM.lo,IN.noise*4);
-      if(m&&t>m*ARM.k)t=Math.max(m*ARM.k,IN.noise*3,.15);
-      IN.thr=Math.min(t,ARM.hi);IN.sd=0;IN.shi=IN.slo=IN.sv;
-      logEv(now_(),'thr',+IN.thr.toFixed(3),+IN.noise.toFixed(3),C.pk.map(v=>+v.toFixed(2)).join('/'));cnext();return}
-    if(C.t>7&&C.pk.length<3)hint('Маши сильнее: кулак от пояса до подбородка');
+    if(IN.upT>.08||IN.rise>ARM.jumpUp){cnext();snd('good');return}
+    if(C.t>6)hint('Обе руки над головой, как будто сдаёшься. Или подпрыгни');
+    if(C.t>25)cnext();
   }else if(C.k===4){
-    if(IN.upT>.08){cnext();snd('good');return}
-    if(C.t>6)hint('Обе руки над головой, как будто сдаёшься');
+    if(IN.duck){cnext();snd('good');return}
+    if(C.t>6)hint('Присядь глубже, как будто садишься на стул');
     if(C.t>25)cnext();
   }else if(C.t>1.1){startRun()}
 }
@@ -462,10 +457,12 @@ const DUCKS=[{z:117,t:'duck',tut:'duck'},{z:207,t:'duck'},{z:274,t:'duck'}];
 function mkObst(){const L=IN.src==='cam'&&CTRL==='arms'?OBST.concat(DUCKS).sort((a,b)=>a.z-b.z):OBST;return L.map(o=>Object.assign({},o,{done:false,cleared:false,warned:false}))}
 function onDuck(){
   if(MODE!=='run'||!G||G.end)return;
-  if(G.tut&&G.tut.type==='duck'){const o=G.tut.o;o.cleared=true;o.pend=true;G.tut=null;G.started=true;say('ОТЛИЧНО!','good');snd('good');return}
+  if(G.tut&&G.tut.type==='duck'){const o=G.tut.o;o.cleared=true;o.pend=true;G.tut=null;G.boost=1.5;G.started=true;say('ОТЛИЧНО!','good');snd('good');return}
   // знак впереди близко: присед засчитан, камера пройдёт под ним
   for(const o of G.ob)if(!o.done&&!o.cleared&&o.t==='duck'){if(o.z-G.dist<G.v*CFG.jumpWin+3.5){o.cleared=true;o.pend=true}break}
 }
+// «Уклоны»: камера бежит сама, игрок только уворачивается, прыгает и приседает
+const AUTO=()=>IN.src==='cam'&&CTRL==='arms';
 function startRun(from){
   audioOn();WON=false;IN.cad=0;IN.streak=0;IN.lastSide=-1;
   const d0=from||0;
@@ -474,7 +471,7 @@ function startRun(from){
   for(const o of G.ob)if(o.z<d0+6){o.done=true;o.cleared=true}
   MODE='run';show('hud');$('tb').classList.toggle('hide',IN.src!=='demo');updMus();
   cw.className=IN.src==='cam'?'wsmall'+(IN.pose?' ok':''):'off';
-  say('БЕГИ!','go');
+  if(AUTO()){G.started=true;G.ready=1.6;say('ПРИГОТОВЬСЯ!','go',1.5)}else say('БЕГИ!','go');
 }
 function say(t,kind,len){G.msg=t;G.msgT=len||1.1;G.msgK=kind;G.msgAge=0}
 function onStep(now,i){
@@ -491,7 +488,7 @@ function onStep(now,i){
 function hop(){if(G.jt<0){G.jt=0;snd('jump')}}
 function onJump(){
   if(MODE!=='run'||!G||G.end)return;
-  if(G.tut&&G.tut.type==='jump'){G.jumps++;const o=G.tut.o;o.cleared=true;o.pend=true;G.tut=null;G.auto=IN.src==='cam'?0:2.4;G.started=true;say('ОТЛИЧНО!','good');snd('good');return}
+  if(G.tut&&G.tut.type==='jump'){G.jumps++;const o=G.tut.o;o.cleared=true;o.pend=true;G.tut=null;G.auto=IN.src==='cam'?0:2.4;G.boost=1.5;G.started=true;say('ОТЛИЧНО!','good');snd('good');return}
   // бревно впереди и до него не дальше ~1 секунды бега: прыжок засчитан, камера подпрыгнет прямо у бревна
   let lg=null;for(const o of G.ob)if(!o.done&&o.t==='log'&&!o.cleared){lg=o;break}
   // с камерой прыжок нужен только у бревна: случайное подпрыгивание на бегу не дёргает картинку
@@ -503,7 +500,7 @@ function onJump(){
 function onLane(L){
   if(MODE!=='run'||!G||G.end)return;
   G.lane=L;
-  if(G.tut&&G.tut.type==='side'&&L!==G.tut.o.lane){G.tut.o.cleared=true;G.tut=null;G.auto=IN.src==='cam'?0:2.0;G.started=true;say('ОТЛИЧНО!','good');snd('good')}
+  if(G.tut&&G.tut.type==='side'&&L!==G.tut.o.lane){G.tut.o.cleared=true;G.tut=null;G.auto=IN.src==='cam'?0:2.0;G.boost=1.5;G.started=true;say('ОТЛИЧНО!','good');snd('good')}
 }
 function nextObst(){for(const o of G.ob)if(!o.done&&!o.cleared)return o;return null}
 function stepRun(dt){
@@ -516,18 +513,24 @@ function stepRun(dt){
   // темп бега -> скорость
   if(IN.src==='cam')cadDecay(dt);
   let cad=IN.src==='demo'?(G.started?2.6:0):cadence();
-  let vt=Math.min(CFG.vmax,cad*CFG.kStep);
-  if(IN.src==='cam'&&!G.started)vt=0;
+  let vt;
+  if(AUTO()){
+    vt=CFG.autoV0+(CFG.autoV1-CFG.autoV0)*clamp(G.dist/CFG.len,0,1);   // к концу быстрее
+    if(G.ready>0){G.ready-=dt;vt=0;if(G.ready<=0)say('ВПЕРЁД!','go')}
+    if(IN.lostT>.5)vt=0;                                             // игрока не видно — ждём
+  }else{vt=Math.min(CFG.vmax,cad*CFG.kStep);if(IN.src==='cam'&&!G.started)vt=0}
   if(G.auto>0){G.auto-=dt;vt=Math.max(vt,5.2)}
   if(G.stumble>0){G.stumble-=dt;vt=0}
-  if(G.tut)vt=0;
-  const acc=G.stumble>0||G.tut?4:vt>G.v?1.5:3;G.v+=(vt-G.v)*Math.min(1,dt*acc);if(G.v<.05&&vt===0)G.v=0;
+  // обучение: в «Уклонах» камера только замедляется и встаёт, лишь если игрок не успел
+  if(G.tut){if(AUTO()){const r=G.tut.o.z-G.dist;vt=r>5?Math.min(vt,2.2):0}else vt=0}
+  G.boost=Math.max(0,(G.boost||0)-dt);
+  const acc=G.stumble>0||(G.tut&&!AUTO())?4:vt>G.v?(AUTO()||G.boost>0?3:1.5):3;G.v+=(vt-G.v)*Math.min(1,dt*acc);if(G.v<.05&&vt===0)G.v=0;
   G.cadS+=(cad-G.cadS)*Math.min(1,dt*2);G.ph+=dt*Math.PI*Math.max(G.cadS,G.v>.5?1.6:0);
   // таймер: стартует с первого шага, стоит на обучении и когда игрока не видно
-  if(G.started&&!G.tut&&IN.lostT<.5){G.time-=dt;
+  if(G.started&&!G.tut&&!(G.ready>0)&&IN.lostT<.5){G.time-=dt;
     if(G.time<=10&&Math.ceil(G.time)!==G.lastTick){G.lastTick=Math.ceil(G.time);snd('tick')}
     if(G.time<=0){G.time=0;G.end='time';G.endT=0;snd('lose');say('ВРЕМЯ ВЫШЛО','bad',2.5);return}}
-  if(G.v<.3&&G.started&&!G.tut&&G.stumble<=0)G.idleT+=dt;else G.idleT=0;
+  if(!AUTO()&&G.v<.3&&G.started&&!G.tut&&G.stumble<=0)G.idleT+=dt;else G.idleT=0;
   G.dist+=G.v*dt;
   // прыжок камеры
   if(G.jt>=0){G.jt+=dt;if(G.jt>.7){G.jt=-1;snd('land')}}
@@ -536,8 +539,8 @@ function stepRun(dt){
   // препятствия
   for(const o of G.ob){
     if(o.done)continue;const rz=o.z-G.dist;
-    if(o.tut&&!o.cleared&&!G.tut){
-      const stopAt=o.tut==='side'?12:9;
+    if(o.tut&&!o.cleared&&!G.tut&&nextObst()===o){      // обучение — только когда это ближайшее препятствие
+      const stopAt=AUTO()?20:o.tut==='side'?12:9;
       if(rz<stopAt+G.v*.6){G.tut={type:o.tut,o};snd('warn')}
     }
     if(!o.tut&&!o.warned&&rz<24){o.warned=true;if(o.t==='log'||o.t==='duck'||o.lane===G.lane)snd('warn')}
@@ -852,9 +855,9 @@ function drawHints(){
   const Z=hintZone(),blink=(G.t*3.2)%1<.62;
   let text=null,dirs=[],sub=null;
   if(G.tut){
-    if(G.tut.type==='jump'){text='ПРЫГАЙ!';dirs=['u'];sub=IN.src==='demo'?'Нажми «Прыжок»':IN.src==='cam'&&CTRL==='arms'?'Подними обе руки вверх':'Подпрыгни на месте, вверх'}
-    else if(G.tut.type==='duck'){text='ПРИСЯДЬ!';dirs=['d'];sub='Присядь по-настоящему, как будто прячешься'}
-    else{text='В СТОРОНУ!';dirs=['l','r'];sub=IN.src==='demo'?'Нажми ← или →':IN.src==='cam'&&CTRL==='arms'?'Наклонись влево или вправо':'Шагни влево или вправо'}
+    if(G.tut.type==='jump'){text='ПРЫГАЙ!';dirs=['u'];sub=IN.src==='demo'?'Нажми «Прыжок»':IN.src==='cam'&&CTRL==='arms'?'Подними обе руки вверх или подпрыгни':'Подпрыгни на месте, вверх'}
+    else if(G.tut.type==='duck'){text='ПРИСЯДЬ!';dirs=['d'];sub='Присядь, как на стул'}
+    else{text='В СТОРОНУ!';dirs=['l','r'];sub=IN.src==='demo'?'Нажми ← или →':IN.src==='cam'&&CTRL==='arms'?'Наклонись или шагни в сторону':'Шагни влево или вправо'}
   }else if(!G.started){text=IN.src==='cam'&&CTRL==='arms'?'МАШИ РУКАМИ!':'БЕГИ НА МЕСТЕ!';sub=IN.src==='demo'?'Нажми любую кнопку':IN.src==='cam'&&CTRL==='arms'?'Как при беге: левая, правая':'Беги легко, переставляй ноги'}
   else if(G.idleT>1.6){text='БЕГИ!';sub=IN.src==='cam'&&CTRL==='arms'?'Маши руками чаще':'Переставляй ноги чаще'}
   else{
@@ -946,7 +949,7 @@ $('bMenu').onclick=()=>{stopCam();musStop();MODE='start';G=null;show('start')};
 $('bMus').onclick=e=>{e.preventDefault();musToggle()};
 // запись движений: по ней можно точно подстроить распознавание под конкретного игрока и телефон
 $('bLog').onclick=async()=>{
-  const d={v:'beg v12',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
+  const d={v:'beg v13',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
     res:G?{dist:+G.dist.toFixed(1),hits:G.hits,jumps:G.jumps,end:G.end}:null};
   const txt=JSON.stringify(d),name='beg_dvizheniya_'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.txt';
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}
