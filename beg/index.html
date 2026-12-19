@@ -67,7 +67,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="gw" class="off"></canvas><canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v19</div>
+<div id="ver">бег · прототип v20</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
@@ -434,7 +434,7 @@ function calibStep(dt){
    Прыжок — обе руки вверх: кисти выше головы (или ушли за верх кадра) и оба локтя выше плеч.
    В сторону — наклон корпуса (сдвиг головы). Присесть — по-настоящему присесть: плечи резко ниже обычного.
    Всё меряем в ширинах плеч: игрок стоит близко, примерно в метре от телефона. */
-const ARM={pump:false,lo:.25,hi:.8,k:.5,up:.25,jumpUp:.35,laneOut:.62,laneIn:.3,laneEarly:.42,vLane:1.1,duckEarly:.38,vDuck:1.4,bendA:8,bendN:.15,bendS:.2,duckIn:.55,duckOut:.35,win:2500};
+const ARM={pump:false,lo:.25,hi:.8,k:.5,up:.25,jumpUp:.35,laneOut:.62,laneIn:.3,laneEarly:.32,vLane:1.0,duckEarly:.38,vDuck:1.4,bendA:8,bendN:.15,bendS:.2,duckIn:.55,duckOut:.35,win:2500};
 function detectArms(now,lm){
   const dt=IN.lastT?clamp((now-IN.lastT)/1000,.005,.25):1/30;IN.lastT=now;
   // видно голову или плечи (при глубоком приседе вблизи плечи уходят за нижний край кадра — тогда хватает головы)
@@ -483,7 +483,7 @@ function detectArms(now,lm){
   else if(!IN.jarm&&!upL&&!upR&&-drop<.15)IN.jarm=true;
   // шаг в сторону. По записям игрока: при шаге всё тело уходит целиком — плечи ровные, голова над плечами, таз вместе с плечами.
   // При наклоне линия плеч косая (10–36°), голова уходит дальше плеч, а таз стоит. Поэтому меряем позу, а не только расстояние.
-  const hipOk=inF(lm[23])&&inF(lm[24]),kx=Math.min(1,dt*20),sm=(o,v)=>o==null?v:o+(v-o)*kx;
+  const hipOk=inF(lm[23])&&inF(lm[24]),kx=Math.min(1,dt*30),sm=(o,v)=>o==null?v:o+(v-o)*kx;
   const smx=shOk?(X(11)+X(12))/2:X(0);
   IN.bs=sm(IN.bs,(smx-cxF)/U);
   if(hipOk)IN.bh=sm(IN.bh,((X(23)+X(24))/2-cxF)/U);
@@ -507,9 +507,11 @@ function detectArms(now,lm){
   const VH=IN.vh||(IN.vh=[]);VH.push([now,pos,drop]);while(VH.length>2&&now-VH[1][0]>=150)VH.shift();
   const vdt=(now-VH[0][0])/1000,vb=vdt>.05?(pos-VH[0][1])/vdt:0,vd=vdt>.05?(drop-VH[0][2])/vdt:0;IN.vb=vb;IN.vd=vd;
   if(!bent&&!IN.duck&&(IN.drop||0)<.4){
-    if(L===0){if(o<-ARM.laneOut||(o<-ARM.laneEarly&&vb<-ARM.vLane))L=-1;else if(o>ARM.laneOut||(o>ARM.laneEarly&&vb>ARM.vLane))L=1}
-    else if(L===-1){if(o>ARM.laneOut)L=1;else if(pos>-ARM.laneIn)L=0}
-    else{if(o<-ARM.laneOut)L=-1;else if(pos<ARM.laneIn)L=0}
+    // ранний шаг — не раньше 0.7 с после прошлой смены полосы (чтобы инерция при возврате не перекидывала на другую сторону)
+    const ok0=now-IN.fx.ln>700;
+    if(L===0){if(o<-ARM.laneOut||(ok0&&o<-ARM.laneEarly&&vb<-ARM.vLane))L=-1;else if(o>ARM.laneOut||(ok0&&o>ARM.laneEarly&&vb>ARM.vLane))L=1}
+    else if(L===-1){if(o>ARM.laneOut)L=1;else if(pos>-ARM.laneIn||(pos>-.5&&vb>ARM.vLane))L=0}       // назад в середину тоже раньше, по скорости
+    else{if(o<-ARM.laneOut)L=-1;else if(pos<ARM.laneIn||(pos<.5&&vb<-ARM.vLane))L=0}
   }
   if(L!==IN.lane){IN.lane=L;IN.fx.ln=now;logEv(now,'lane',L,+o.toFixed(2));onLane(L)}
   // присед: держится, пока игрок сидит
@@ -629,7 +631,7 @@ function stepRun(dt){
   // прыжок камеры
   if(G.jt>=0){G.jt+=dt;if(G.jt>(G.jd||.7)){G.jt=-1;snd('land')}}
   // полоса
-  const tx=G.lane*CFG.lane;G.cvx+=((tx-G.camX)*700-G.cvx*50)*dt;G.camX+=G.cvx*dt;          // за ~0.12 с на новой полосе
+  const tx=G.lane*CFG.lane;{const n=Math.max(1,Math.ceil(dt/.008)),h=dt/n;for(let i=0;i<n;i++){G.cvx+=((tx-G.camX)*1000-G.cvx*62)*h;G.camX+=G.cvx*h}}   // за ~0.1 с на новой полосе; мелкими шагами, чтобы не раскачивало при рывке кадров
   // препятствия
   for(const o of G.ob){
     if(o.done)continue;const rz=o.z-G.dist;
@@ -833,7 +835,7 @@ const GLW=(function(){
     }catch(e){console.warn('GL init',e);R.ok=false;return false}
   };
   R.cv.addEventListener('webglcontextlost',e=>{e.preventDefault();if(R.ok){R.ok=false;R.cv.classList.add('off');buildMips()}});
-  const BUF=gl.createBuffer();let V=new Float32Array(5*6*256),nv=0;const DL=[];let SIL=0;
+  const BUF=gl.createBuffer();let V=new Float32Array(5*6*256),nv=0;const DL=[];let SIL=0;const ROADL=[1.38,1.38,1.4,1];   // днём асфальт светлее: тёмные препятствия на нём лучше видно
   function quad(p,t,col,fade,dk,a,b,c,d){ // a..d: [x,y,z,u,v], обход a-b-c-d
     if(!t)return;if((nv+6)*5>V.length){const n=new Float32Array(V.length*2);n.set(V);V=n}
     const o=nv;for(const q of[a,b,c,a,c,d]){V.set(q,nv*5);nv++}
@@ -852,7 +854,7 @@ const GLW=(function(){
     rect2(TX.white,0,HOR,W,H-HOR,[.29,.275,.204,1],0,0,1,1);
     if(TX.doroga){const D=META.doroga,PXM=194,xl=-D.center/PXM-camX,xr=(D.w-D.center)/PXM-camX,y=-E,zn=.3,zf=Math.max(1,Math.min(300,SHREL+5)),k=PXM/D.h;
       let b=-dist*k;b-=Math.floor(b);
-      quad(P3,TX.doroga,pa(1),NOF,NOD,[xl,y,zf,0,b-zf*k],[xr,y,zf,1,b-zf*k],[xr,y,zn,1,b-zn*k],[xl,y,zn,0,b-zn*k])}
+      quad(P3,TX.doroga,ROADL,NOF,NOD,[xl,y,zf,0,b-zf*k],[xr,y,zf,1,b-zf*k],[xr,y,zn,1,b-zn*k],[xl,y,zn,0,b-zn*k])}
     // корабль
     if(TX.korabl){const M=META.korabl,zp=Math.max(8,shipZ()-dist),S=SHIP.start*W*shipZ()/zp,Hs=S*M.h/M.w,sx=CX-camX*F/zp,base=HOR+E*F/zp;
       rect2(TX.korabl,sx-M.ax*S,base-M.ay*Hs,S,Hs,pa(1),0,0,1,1)}
@@ -1057,7 +1059,7 @@ $('bMenu').onclick=()=>{stopCam();musStop();MODE='start';G=null;show('start')};
 $('bMus').onclick=e=>{e.preventDefault();musToggle()};
 // запись движений: по ней можно точно подстроить распознавание под конкретного игрока и телефон
 $('bLog').onclick=async()=>{
-  const d={v:'beg v19',dlg:IN.dlg||'',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
+  const d={v:'beg v20',dlg:IN.dlg||'',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
     res:G?{dist:+G.dist.toFixed(1),hits:G.hits,jumps:G.jumps,end:G.end}:null};
   const txt=JSON.stringify(d),name='beg_dvizheniya_'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.txt';
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}
