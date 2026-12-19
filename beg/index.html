@@ -67,7 +67,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="gw" class="off"></canvas><canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v20</div>
+<div id="ver">бег · прототип v21</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
@@ -123,12 +123,14 @@ const CHECK=165;
 // «Уклоны»: дорога длиннее и разнообразнее — две машины рядом, «ворота» из машины и дерева, машина выезжает в твою полосу
 const CAR=(z,lane,img,w)=>({z,t:'car',img:img||'mashina1',lane,w:w||1.9});
 const TREE=(z,lane)=>({z,t:'tree',img:'derevo',lane,w:2.4});
-const LOG=z=>({z,t:'log'}),SIGN=z=>({z,t:'duck'});
-const FENCE=z=>({z,t:'log',img:'ograda',w:6.4}),BEAM=z=>({z,t:'duck',img:'balka',w:8.0});
+// присесть: упавшие рекламные щиты на кучах обломков, по кругу четыре разных
+let BI=0;const BILL=z=>({z,t:'duck',img:'reklama'+(1+(BI++%4)),w:8.0});
+const LOG=z=>({z,t:'log'}),SIGN=BILL;
+const FENCE=z=>({z,t:'log',img:'ograda',w:6.4}),BEAM=BILL;
 const ROCK=(z,lane)=>({z,t:'tree',img:'oblomok',lane,w:2.1}),BIN=(z,lane)=>({z,t:'tree',img:'konteiner',lane,w:2.2});
 const MOVE=(z,from,to,img)=>CAR(z,to,img||'mashina2');   // раньше машина выезжала в полосу; теперь стоит на месте
 const OBST_AUTO=[
-  {z:38,t:'log',tut:'jump'},{z:64,t:'car',img:'mashina1',lane:0,w:1.8,tut:'side'},{z:92,t:'duck',tut:'duck'},
+  {z:38,t:'log',tut:'jump'},{z:64,t:'car',img:'mashina1',lane:0,w:1.8,tut:'side'},{z:92,t:'duck',tut:'duck',img:'reklama4',w:8.0},
   ROCK(114,1),FENCE(130),CAR(146,-1,'mashina3'),CAR(146,0,'mashina4',2.0),
   BEAM(164),MOVE(182,1,0,'mashina2'),LOG(198),
   TREE(214,-1),BIN(214,1),
@@ -145,9 +147,9 @@ const LEN=()=>AUTO()?CFG.lenAuto:CFG.len,CHK=()=>AUTO()?260:CHECK;
 
 /* ---------- картинки ---------- */
 const META={fon:{w:1536,h:1024,hor:1001},korabl:{w:1505,h:823,ax:.5037,ay:.966},doroga:{w:3184,h:2496,center:1590},
-  topol:{ax:.509},fonar:{ax:.849},brevno:{ax:.5},derevo:{ax:.5},mashina1:{ax:.5},mashina2:{ax:.5},mashina3:{ax:.5},mashina4:{ax:.5},znak:{ax:.5,ly:.35,lh:.35},ograda:{ax:.5},oblomok:{ax:.5},konteiner:{ax:.5},balka:{ax:.5,ly:.3,lh:.2}};
-const IMG={};const NAMES=['fon','korabl','doroga','dom0','dom1','dom2','dom3','topol','fonar','brevno','derevo','mashina1','mashina2','mashina3','mashina4','znak','ograda','oblomok','konteiner','balka'];
-const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=5'}))).then(()=>{if(!(GLW.init&&GLW.init()))buildMips()});
+  topol:{ax:.509},fonar:{ax:.849},brevno:{ax:.5},derevo:{ax:.5},mashina1:{ax:.5},mashina2:{ax:.5},mashina3:{ax:.5},mashina4:{ax:.5},reklama1:{ax:.5},reklama2:{ax:.5},reklama3:{ax:.5},reklama4:{ax:.5},ograda:{ax:.5},oblomok:{ax:.5},konteiner:{ax:.5}};
+const IMG={};const NAMES=['fon','korabl','doroga','dom0','dom1','dom2','dom3','topol','fonar','brevno','derevo','mashina1','mashina2','mashina3','mashina4','ograda','oblomok','konteiner','reklama1','reklama2','reklama3','reklama4'];
+const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=6'}))).then(()=>{if(!(GLW.init&&GLW.init()))buildMips()});
 const MIP={};
 function buildMips(){
   for(const n of['doroga','dom0','dom1','dom2','dom3']){
@@ -929,7 +931,7 @@ function drawWorld(){
   const sp=decor(dist,dist+140);
   if(G)for(const o of G.ob){if(o.done&&o.z-dist<1.2)continue;
     if(o.t==='log')sp.push({img:o.img||'brevno',x:0,z:o.z,w:o.w||6.0});
-    else if(o.t==='duck')sp.push({img:o.img||'znak',x:0,z:o.z,w:o.w||9.35,ns:true,near:.65,lbl:1});
+    else if(o.t==='duck')sp.push({img:o.img||'reklama1',x:0,z:o.z,w:o.w||8.0,ns:true,near:.65});
     else sp.push({img:o.img,x:(o.xc!=null?o.xc:o.lane)*CFG.lane,z:o.z,w:o.w});}
   sp.sort((a,b)=>b.z-a.z);SHREL=shipZ()-dist;
   if(GLW.ok&&GLW.ready&&GLW.frame(dist,camX,sp)){
@@ -1059,7 +1061,7 @@ $('bMenu').onclick=()=>{stopCam();musStop();MODE='start';G=null;show('start')};
 $('bMus').onclick=e=>{e.preventDefault();musToggle()};
 // запись движений: по ней можно точно подстроить распознавание под конкретного игрока и телефон
 $('bLog').onclick=async()=>{
-  const d={v:'beg v20',dlg:IN.dlg||'',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
+  const d={v:'beg v21',dlg:IN.dlg||'',ctrl:CTRL,ua:navigator.userAgent,level:LEVEL,vw:vid.videoWidth,vh:vid.videoHeight,thr:IN.thr,noise:IN.noise,flip:IN.flip,calPk:C&&C.pk,idx:LOGI,ev:IN.ev,log:IN.log,
     res:G?{dist:+G.dist.toFixed(1),hits:G.hits,jumps:G.jumps,end:G.end}:null};
   const txt=JSON.stringify(d),name='beg_dvizheniya_'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.txt';
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}
