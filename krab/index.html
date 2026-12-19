@@ -69,7 +69,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бой · прототип v11</div>
+<div id="ver">бой · прототип v12</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
@@ -88,7 +88,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 
 <div id="hud" class="scr hide"><div class="tb hide" id="tb"><button id="dL">← Уклон</button><button id="dR">Уклон →</button></div></div>
 
-<div id="res" class="scr hide"><div class="card"><p id="rt"></p><p id="rs"></p><button class="big" id="bAgain">Ещё раз</button><button class="link hide" id="bLog">Отправить запись движений</button><button class="link" id="bMenu">В начало</button></div></div>
+<div id="res" class="scr hide"><div class="card"><p id="rt"></p><p id="rs"></p><button class="big hide" id="bG2" style="margin-bottom:10px;background:#1f9d55">Глава 2 →</button><button class="big" id="bAgain">Ещё раз</button><button class="link hide" id="bLog">Отправить запись движений</button><button class="link" id="bMenu">В начало</button></div></div>
 
 <div id="err" class="scr hide"><div class="card"><p id="et"></p><button class="big" id="bRetry">Попробовать снова</button><button class="link" id="bErrDemo">Играть без камеры</button></div></div>
 
@@ -456,7 +456,7 @@ const STARS={k:'glava1',
 };
 try{const e=$('stS');if(e)e.innerHTML=STARS.startHtml()}catch(e){}
 function finish(){
-  MODE='res';show('res');cw.className='off';$('bLog').classList.toggle('hide',!(IN.src==='cam'&&IN.log.length>30));
+  MODE='res';show('res');cw.className='off';$('bG2').classList.toggle('hide',G.end!=='win');$('bLog').classList.toggle('hide',!(IN.src==='cam'&&IN.log.length>30));
   const s=G.stats;
   if(G.end==='win'){
     const st=STARS.get(),cam=IN.src==='cam',pct=s.atk?Math.round(s.dodges/s.atk*100):0,g2=s.atk>0&&pct>=90,g3=s.counters>=5,fresh=[false,false,false];let rec='';
@@ -594,6 +594,7 @@ $('bLog').onclick=async()=>{
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
 };
+$('bG2').onclick=()=>{stopCam();location.href='../glava2/'};
 $('bMenu').onclick=()=>{stopCam();MODE='start';show('start')};
 function demoDodge(d){IN.dOff=d;IN.dT=1.3}
 $('dL').addEventListener('pointerdown',e=>{e.stopPropagation();demoDodge(-1)});
