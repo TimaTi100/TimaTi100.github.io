@@ -69,7 +69,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">глава 2 · бой · v1</div>
+<div id="ver">глава 2 · бой · v2</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
@@ -79,6 +79,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
     <p class="rules">🥊 Кулаки у подбородка<br>🛡️ Руки скрещены — <b>удары в блок</b><br>↔️ Рука поднялась — <b>наклонись</b><br>👊 Раскрылся — <b>бей!</b> Нужно 18 ударов<br>📱 Телефон на уровне груди, отойди на 1,5 метра</p>
     <button class="big" id="bCam">Поехали</button>
     <button class="link" id="bDemo">Попробовать без камеры (пальцем)</button>
+    <button class="link" id="bRun">Сначала бег к капсуле</button>
   </div>
 </div>
 
@@ -104,7 +105,7 @@ const CFG={guardY:.55,downY:.9,punchV:1.7,hp:18,lives:5,firstAtk:2.2,every:[3.2,
 
 /* ---------- картинки ---------- */
 const IMG={};const NAMES=['fon','stoika','zamakh','udar1','udar2','udar3','otkryt','nokaut'];
-const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=1'})));
+const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=2'})));
 const KAT=[];let katP=null;
 function loadKat(){return katP||(katP=Promise.all(KAT.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=1'}))))}
 
@@ -483,7 +484,7 @@ function finish(){
 function drawCover(img){const s=Math.max(W/img.width,H/img.height),w=img.width*s,h=img.height*s;cx.drawImage(img,(W-w)/2,(H-h)/2,w,h)}
 function star(x,y,R,col,n){cx.fillStyle=col;cx.beginPath();for(let i=0;i<n*2;i++){const a=i*Math.PI/n-Math.PI/2,r=i%2?R*.4:R;cx.lineTo(x+r*Math.cos(a),y+r*Math.sin(a))}cx.closePath();cx.fill()}
 function heart(x,y,s,full){cx.save();cx.translate(x,y);cx.scale(s/16,s/16);cx.beginPath();cx.moveTo(0,5);cx.bezierCurveTo(-1,3,-8,-1,-8,-5.5);cx.bezierCurveTo(-8,-9,-4,-10.5,0,-7);cx.bezierCurveTo(4,-10.5,8,-9,8,-5.5);cx.bezierCurveTo(8,-1,1,3,0,5);cx.closePath();cx.fillStyle=full?'#ff3b4e':'rgba(255,255,255,.25)';cx.fill();cx.lineWidth=1.6;cx.strokeStyle='rgba(0,0,0,.55)';cx.stroke();cx.restore()}
-const EYE=.34,LEG=.996,HOR=.30,FX=.5094,BLK=.46;
+const EYE=.337,LEG=.9956,HOR=.292,FX=.5088,BLK=.46;
 function bgRect(){const im=IMG.fon;if(!im)return{x:0,y:0,w:W,h:H};const s=Math.max(W/im.width,H/im.height),w=im.width*s,h=im.height*s;return{x:(W-w)/2,y:(H-h)/2,w,h}}
 // монстр целиком: глаза на линии горизонта, ноги на дороге
 function crabRect(){const im=IMG.stoika;if(!im)return null;const w=Math.min(W*1.06,H*.48),h=w*im.height/im.width,B=bgRect();let y=B.y+B.h*HOR-EYE*h;const maxY=H-h*LEG-6;if(y>maxY)y=maxY;return{x:W/2-w*FX,y,w,h}}
@@ -613,6 +614,7 @@ $('bLog').onclick=async()=>{
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
 };
+$('bRun').onclick=()=>{stopCam();location.href='../beg/?g=2'};
 $('bMenu').onclick=()=>{stopCam();MODE='start';show('start')};
 function demoDodge(d){IN.dOff=d;IN.dT=1.3}
 $('dL').addEventListener('pointerdown',e=>{e.stopPropagation();demoDodge(-1)});

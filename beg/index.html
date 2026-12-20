@@ -73,7 +73,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="gw" class="off"></canvas><canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v22</div>
+<div id="ver">бег · прототип v23</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
@@ -103,6 +103,9 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
+// глава 2: тот же бег, в конце — капсула с монстром (адрес beg/?g=2)
+const CH=/[?&]g=2(&|$)/.test(location.search)?2:1;
+if(CH===2){document.title='Глава 2 — бег к капсуле';const h=document.querySelector('#start h1, h1');if(h)h.textContent='Глава 2: к капсуле';const sb=document.querySelector('.sub');if(sb)sb.textContent='Корабль улетел и разбросал капсулы. Добеги до ближней!';const bn=$('bNext');if(bn)bn.textContent='Дальше: бой с монстром'}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const MP=window.MP_BASE||'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
 const MODEL=window.MODEL_URL||'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
@@ -149,12 +152,22 @@ const OBST_AUTO=[
   BEAM(442),LOG(458),TREE(474,1),ROCK(474,0),
   SIGN(490),FENCE(504)
 ];
+// глава 2: свой маршрут, без подсказок-обучения; в каждой паре препятствий одна полоса свободна
+const OBST_AUTO2=[
+  CAR(40,0,'mashina2'),LOG(60),BILL(80),ROCK(98,-1),BIN(98,1),
+  CAR(116,1,'mashina1'),CAR(116,0,'mashina3'),FENCE(134),TREE(150,0),SIGN(166),
+  CAR(182,-1,'mashina4'),ROCK(182,0),LOG(198),BEAM(214),BIN(230,1),CAR(230,0,'mashina2'),
+  FENCE(246),TREE(262,-1),TREE(262,1),SIGN(278),CAR(294,0,'mashina1'),LOG(310),
+  ROCK(326,-1),BIN(326,0),BEAM(342),CAR(358,1,'mashina3'),CAR(358,-1,'mashina4'),FENCE(374),
+  SIGN(390),TREE(406,0),LOG(422),CAR(438,0,'mashina2'),ROCK(438,1),BEAM(454),FENCE(470),BIN(486,-1),CAR(486,1,'mashina1'),SIGN(502)
+];
 const LEN=()=>AUTO()?CFG.lenAuto:CFG.len,CHK=()=>AUTO()?260:CHECK;
 
 /* ---------- картинки ---------- */
-const META={fon:{w:1536,h:1024,hor:1001},korabl:{w:1505,h:823,ax:.5037,ay:.966},doroga:{w:3184,h:2496,center:1590},
+const META={fon:{w:1536,h:1024,hor:1001},korabl:{w:1505,h:823,ax:.5037,ay:.966},kapsula:{w:720,h:751,ax:.5,ay:.9},doroga:{w:3184,h:2496,center:1590},
   topol:{ax:.509},fonar:{ax:.849},brevno:{ax:.5},derevo:{ax:.5},mashina1:{ax:.5},mashina2:{ax:.5},mashina3:{ax:.5},mashina4:{ax:.5},reklama1:{ax:.5},reklama2:{ax:.5},reklama3:{ax:.5},reklama4:{ax:.5},ograda:{ax:.5},oblomok:{ax:.5},konteiner:{ax:.5}};
 const IMG={};const NAMES=['fon','korabl','doroga','dom0','dom1','dom2','dom3','topol','fonar','brevno','derevo','mashina1','mashina2','mashina3','mashina4','ograda','oblomok','konteiner','reklama1','reklama2','reklama3','reklama4'];
+if(CH===2){NAMES.splice(NAMES.indexOf('korabl'),1,'kapsula')}
 const imgP=Promise.all(NAMES.map(n=>new Promise(res=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>res();i.src='img/'+n+'.webp?v=6'}))).then(()=>{if(!(GLW.init&&GLW.init()))buildMips()});
 const MIP={};
 function buildMips(){
@@ -398,7 +411,7 @@ let CTRL='legs';try{CTRL=localStorage.getItem('beg_ctrl')==='arms'?'arms':'legs'
 function setCtrl(c){CTRL=c;try{localStorage.setItem('beg_ctrl',c)}catch(e){}$('cLegs').classList.toggle('on',c==='legs');$('cArms').classList.toggle('on',c==='arms');
   $('lvRow').classList.toggle('hide',c==='arms');$('ruA').classList.toggle('hide',c!=='arms');$('ruL').classList.toggle('hide',c==='arms')}
 function setLevel(l){LEVEL=l;try{localStorage.setItem('beg_lvl',l)}catch(e){}$('lv1').classList.toggle('on',l===1);$('lv2').classList.toggle('on',l===2)}
-const CT=[['Встань в кадр','Отойди на 2 метра. Нужны ноги до ступней'],['Шаг влево',''],['Вернись в центр',''],['Беги на месте',''],['Готово!','Беги к кораблю!']];
+const CT=[['Встань в кадр','Отойди на 2 метра. Нужны ноги до ступней'],['Шаг влево',''],['Вернись в центр',''],['Беги на месте',''],['Готово!',CH===2?'Беги к капсуле!':'Беги к кораблю!']];
 let C=null;
 function beginCalib(){MODE='calib';show('calib');cw.className='wbig';C={k:0,t:0,n:0,ax:0,hold:0,nz:[],pk:[],cur:0,cs:{d:0,h:0,l:0}};IN.flip=false;IN.lane=0;IN.baseX=0;IN.streak=0;
   IN.thr=CTRL==='arms'?ARM.lo:LEVEL===1?DET.thr:DET.thrH;IN.dh=[];IN.duck=false;IN.hx=null;IN.bs=null;IN.bh=null;IN.baseS=null;IN.baseH=null;IN.baseA=null;IN.baseN=null;IN.ang=null;IN.nos=null;IN.mst=null;IN.T=0;IN.sm=null;IN.mab=[];logEv(now_(),'calib',CTRL,LEVEL);calibUI()}
@@ -554,7 +567,7 @@ function calibStepArms(dt){
 
 /* ---------- бег ---------- */
 let G=null;
-function mkObst(){const L=AUTO()?OBST_AUTO:OBST;return L.map(o=>Object.assign({},o,{done:false,cleared:false,warned:false}))}
+function mkObst(){const L=AUTO()?(CH===2?OBST_AUTO2:OBST_AUTO):OBST;return L.map(o=>Object.assign({},o,{done:false,cleared:false,warned:false}))}
 function onDuck(){
   if(MODE!=='run'||!G||G.end)return;
   if(G.tut&&G.tut.type==='duck'){const o=G.tut.o;o.cleared=true;G.tut=null;G.boost=1.5;if(AUTO())G.v=autoV();G.duckF=Math.max(G.duckF||0,airFor(o)-.1);G.started=true;say('ОТЛИЧНО!','good');snd('good');return}
@@ -609,7 +622,7 @@ function onLane(L){
 function nextObst(){for(const o of G.ob)if(!o.done&&!o.cleared)return o;return null}
 function stepRun(dt){
   G.t+=dt;G.msgT-=dt;G.msgAge+=dt;G.shake=Math.max(0,G.shake-dt*2.5);G.hurt=Math.max(0,G.hurt-dt*1.8);
-  if(G.end){G.endT+=dt;G.v*=Math.pow(.2,dt);G.dist+=G.v*dt;if(G.endT>2.6)finish();return}
+  if(G.end){G.endT+=dt;G.v*=Math.pow(CH===2?.05:.2,dt);G.dist+=G.v*dt;if(G.endT>2.6)finish();return}
   // камера на месте?
   const lost=IN.src==='cam'&&(CTRL==='arms'?(!IN.pose&&!IN.duck):(!IN.pose||!IN.full));
   G.duckF=Math.max(0,(G.duckF||0)-dt);{const dk=((IN.src==='cam'&&CTRL==='arms'&&IN.duck)||G.duckF>0)?1:0;G.duckA=(G.duckA||0)+(dk-(G.duckA||0))*Math.min(1,dt*(dk?24:14))}
@@ -670,8 +683,8 @@ function stepRun(dt){
 function hit(t){if(AUTO()){logEv(now_(),'hit',t,+G.dist.toFixed(1));G.hits++;G.stumble=.3;G.shake=1;G.hurt=1;G.v*=.3;snd('crash');say(t,'bad',.9);return}
   logEv(now_(),'hit',t,+G.dist.toFixed(1));G.hits++;G.stumble=CFG.stumble;G.shake=1;G.hurt=1;G.v=0;snd('crash');say(t,'bad',1.3)}
 /* ---------- звёзды главы 1: общие для бега и боя, хранятся в телефоне ---------- */
-const STAR_TXT=['Бег: не больше 1 столкновения','Бой: уклон от 90% атак','Бой: 5 контратак (удар сразу после уклона)'];
-const STARS={k:'glava1',
+const STAR_TXT=CH===2?['Бег: не больше 1 столкновения','Бой: уклон от 90% атак','Бой: не больше 3 ударов в блок']:['Бег: не больше 1 столкновения','Бой: уклон от 90% атак','Бой: 5 контратак (удар сразу после уклона)'];
+const STARS={k:CH===2?'glava2':'glava1',
   get(){try{return JSON.parse(localStorage.getItem(this.k))||{}}catch(e){return {}}},
   set(o){try{localStorage.setItem(this.k,JSON.stringify(o))}catch(e){}},
   row(st,fresh){return '<div class="stars">'+[0,1,2].map(i=>'<span class="'+(st['s'+(i+1)]?'on':'off')+(fresh&&fresh[i]?' new':'')+'">★</span>').join('')+'</div>'},
@@ -688,9 +701,9 @@ function finish(){
       if(st.bestHits!=null&&G.hits<st.bestHits)rec='<div class="rec">Новый рекорд: '+G.hits+' столкн.</div>';
       st.bestHits=st.bestHits==null?G.hits:Math.min(st.bestHits,G.hits);STARS.set(st)}
     const view=cam?st:Object.assign({},st,{s1:st.s1||got});
-    $('rt').textContent='Добежал до корабля!';
-    $('rs').innerHTML=STARS.row(view,fresh)+rec+STARS.line(0,got,'сейчас '+G.hits)+STARS.line(1,!!st.s2,st.s2?null:'в бою')+STARS.line(2,!!st.s3,st.s3?null:'в бою')+(cam?'':'<div class="sl">В демо звёзды не сохраняются</div>')+'<br>Прыжков: <b>'+G.jumps+'</b> · Столкновений: <b>'+G.hits+'</b><br>Из двери корабля выходит краб…';$('bAgain').textContent='Пробежать ещё раз';$('bAgain').className='link';$('bNext').classList.remove('hide')}
-  else{const left=Math.max(0,Math.round(LEN()-G.dist));$('rt').textContent='Время вышло';$('rs').innerHTML='До корабля оставалось <b>'+left+' м</b>.<br>'+(G.dist>=CHK()?'Следующая попытка начнётся с середины пути.':'Совет: беги чаще и поднимай колени выше.');$('bAgain').textContent=G.dist>=CHK()?'Ещё раз (с середины)':'Ещё раз';$('bAgain').className='big';$('bNext').classList.add('hide')}
+    $('rt').textContent=CH===2?'Добежал до капсулы!':'Добежал до корабля!';
+    $('rs').innerHTML=STARS.row(view,fresh)+rec+STARS.line(0,got,'сейчас '+G.hits)+STARS.line(1,!!st.s2,st.s2?null:'в бою')+STARS.line(2,!!st.s3,st.s3?null:'в бою')+(cam?'':'<div class="sl">В демо звёзды не сохраняются</div>')+'<br>Прыжков: <b>'+G.jumps+'</b> · Столкновений: <b>'+G.hits+'</b><br>'+(CH===2?'Капсула трескается… Из неё лезет монстр!':'Из двери корабля выходит краб…');$('bAgain').textContent='Пробежать ещё раз';$('bAgain').className='link';$('bNext').classList.remove('hide')}
+  else{const left=Math.max(0,Math.round(LEN()-G.dist));$('rt').textContent='Время вышло';$('rs').innerHTML=(CH===2?'До капсулы':'До корабля')+' оставалось <b>'+left+' м</b>.<br>'+(G.dist>=CHK()?'Следующая попытка начнётся с середины пути.':'Совет: беги чаще и поднимай колени выше.');$('bAgain').textContent=G.dist>=CHK()?'Ещё раз (с середины)':'Ещё раз';$('bAgain').className='big';$('bNext').classList.add('hide')}
 }
 
 /* ---------- отрисовка мира ---------- */
@@ -703,9 +716,16 @@ function drawBg(){
   cx.drawImage(im,W/2-META.fon.w/2*s,HOR-META.fon.hor*s,META.fon.w*s,META.fon.h*s);
 }
 // корабль в конце улицы: отдельный слой, растёт, пока подбегаешь; дверь точно на середине дороги
-const SHIP={start:.8,gap:45};let SHREL=1e9;
-const shipZ=()=>LEN()+SHIP.gap;
+const SHIP={start:.8,gap:45},KAPS={wm:2.8,gap:10};let SHREL=1e9;
+const shipZ=()=>LEN()+(CH===2?KAPS.gap:SHIP.gap);
+// капсула: где и какого размера на экране + световой столб над ней (виден издалека, гаснет вблизи)
+function kapsPos(dist,camX,E){const M=META.kapsula,zp=Math.max(2,shipZ()-dist),S=KAPS.wm*F/zp,Hs=S*M.h/M.w,sx=CX-camX*F/zp,base=HOR+E*F/zp,x=sx-M.ax*S,y=base-M.ay*Hs;
+  const a=clamp((zp-14)/40,0,1)*(.8+.2*Math.sin(performance.now()/260)),top=y+Hs*.2;
+  return{x,y,S,Hs,sx,a,top,w1:Math.max(7,S*.4),w2:Math.max(3,S*.14)}}
 function drawShip(dist,camX){
+  if(CH===2){const im=IMG.kapsula;if(!im)return;const k=kapsPos(dist,camX,EYEc);
+    if(k.a>0){cx.fillStyle='rgba(90,160,255,'+(.24*k.a)+')';cx.fillRect(k.sx-k.w1/2,0,k.w1,k.top);cx.fillStyle='rgba(200,235,255,'+(.55*k.a)+')';cx.fillRect(k.sx-k.w2/2,0,k.w2,k.top)}
+    cx.drawImage(im,k.x,k.y,k.S,k.Hs);return}
   const im=IMG.korabl;if(!im)return;const M=META.korabl;
   const zp=Math.max(8,shipZ()-dist),S=SHIP.start*W*shipZ()/zp,Hs=S*M.h/M.w;
   const sx=CX-camX*F/zp,base=HOR+EYEc*F/zp;
@@ -881,6 +901,9 @@ const GLW=(function(){
       let b=-dist*k;b-=Math.floor(b);
       quad(P3,TX.doroga,ROADL,NOF,NOD,[xl,y,zf,0,b-zf*k],[xr,y,zf,1,b-zf*k],[xr,y,zn,1,b-zn*k],[xl,y,zn,0,b-zn*k])}
     // корабль
+    if(TX.kapsula){const k=kapsPos(dist,camX,E);
+      if(k.a>0){const a1=.24*k.a,a2=.55*k.a;rect2(TX.white,k.sx-k.w1/2,0,k.w1,k.top,[.35*a1,.63*a1,a1,a1],0,0,1,1);rect2(TX.white,k.sx-k.w2/2,0,k.w2,k.top,[.78*a2,.92*a2,a2,a2],0,0,1,1)}
+      rect2(TX.kapsula,k.x,k.y,k.S,k.Hs,pa(1),0,0,1,1)}
     if(TX.korabl){const M=META.korabl,zp=Math.max(8,shipZ()-dist),S=SHIP.start*W*shipZ()/zp,Hs=S*M.h/M.w,sx=CX-camX*F/zp,base=HOR+E*F/zp;
       rect2(TX.korabl,sx-M.ax*S,base-M.ay*Hs,S,Hs,pa(1),0,0,1,1)}
     // ближние торцы домов (плоскость поперёк улицы — рисуется как обычный прямоугольник)
@@ -956,7 +979,7 @@ function drawWorld(){
     if(o.t==='log')sp.push({img:o.img||'brevno',x:0,z:o.z,w:o.w||6.0});
     else if(o.t==='duck')sp.push({img:o.img||'reklama1',x:0,z:o.z,w:o.w||8.0,ns:true,near:.65});
     else sp.push({img:o.img,x:(o.xc!=null?o.xc:o.lane)*CFG.lane,z:o.z,w:o.w});}
-  sp.sort((a,b)=>b.z-a.z);SHREL=shipZ()-dist;
+  sp.sort((a,b)=>b.z-a.z);SHREL=CH===2?1e9:shipZ()-dist;
   if(GLW.ok&&GLW.ready&&GLW.frame(dist,camX,sp)){
     // слой WebGL лежит под холстом с надписями; тряску и наклон камеры повторяем CSS-трансформом
     const m=cx.getTransform(),k=1/DPR,t='matrix('+[m.a*k,m.b*k,m.c*k,m.d*k,m.e*k,m.f*k].map(v=>+v.toFixed(5)).join(',')+')';
@@ -1028,7 +1051,7 @@ function drawHUD(){
   if(G.from>0){const cxp=bx+bw*CHK()/LEN();cx.fillStyle='rgba(255,255,255,.7)';cx.fillRect(cxp-1,by-2,2,bh+4)}
   // бегун и корабль на полоске
   cx.beginPath();cx.arc(bx+Math.max(bh/2,bw*p),by+bh/2,bh*.85,0,7);cx.fillStyle='#fff';cx.fill();cx.lineWidth=3;cx.strokeStyle='#120408';cx.stroke();
-  const left=Math.max(0,Math.round(LEN()-G.dist));cx.font='700 14px Rubik,sans-serif';cx.textAlign='right';cx.textBaseline='middle';cx.lineWidth=3;cx.strokeStyle='rgba(0,0,0,.75)';cx.strokeText('до корабля '+left+' м',bx+bw,by+bh+16);cx.fillStyle='#fff';cx.fillText('до корабля '+left+' м',bx+bw,by+bh+16);
+  const left=Math.max(0,Math.round(LEN()-G.dist));cx.font='700 14px Rubik,sans-serif';cx.textAlign='right';cx.textBaseline='middle';cx.lineWidth=3;cx.strokeStyle='rgba(0,0,0,.75)';cx.strokeText((CH===2?'до капсулы ':'до корабля ')+left+' м',bx+bw,by+bh+16);cx.fillStyle='#fff';cx.fillText((CH===2?'до капсулы ':'до корабля ')+left+' м',bx+bw,by+bh+16);
   // скорость бега
   const sy=by+bh+16,sw=Math.min(W*.5,200),sx=16,v=clamp(G.v/CFG.vmax,0,1);
   cx.font='700 13px Rubik,sans-serif';cx.textAlign='left';cx.fillStyle='#fff';cx.strokeStyle='rgba(0,0,0,.7)';cx.lineWidth=3;cx.strokeText('БЕГ',sx,sy);cx.fillText('БЕГ',sx,sy);
@@ -1090,7 +1113,7 @@ $('bLog').onclick=async()=>{
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
 };
-$('bNext').onclick=()=>{stopCam();location.href='../krab/'};
+$('bNext').onclick=()=>{stopCam();location.href=CH===2?'../glava2/':'../krab/'};
 $('hMus').addEventListener('pointerdown',e=>{e.stopPropagation();musToggle()});
 function demoLane(d){if(!G)return;G.started=true;const L=clamp(G.lane+d,-1,1);IN.lane=L;onLane(L)}
 function demoJump(){if(!G)return;G.started=true;IN.jumpT=now_();onJump()}
