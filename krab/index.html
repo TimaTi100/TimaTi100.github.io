@@ -48,6 +48,8 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 .stars span{display:inline-block}.stars .on{color:#ffc81e;text-shadow:0 3px 0 #8a5a00}.stars .off{color:#d3cfe0}
 .stars .new{animation:starpop .7s cubic-bezier(.2,1.6,.4,1)}@keyframes starpop{0%{transform:scale(2.6) rotate(-30deg)}100%{transform:scale(1)}}
 .sl{font-size:15px;line-height:1.35;margin:3px 0;color:#6b6480}.sl.ok{color:#1d7a3a;font-weight:700}.sl b{font-weight:800}
+.st3{display:flex;justify-content:center;gap:10px;margin:4px 0 10px}.st3 div{text-align:center;width:92px}.st3 span{display:block;font-size:46px;line-height:1}.st3 small{display:block;font-size:13px;font-weight:700;color:#6b6480;line-height:1.15;margin-top:4px}.st3 .on{color:#ffc81e;text-shadow:0 3px 0 #8a5a00}.st3 .off{color:#d3cfe0}.st3 .new{animation:starpop .7s cubic-bezier(.2,1.6,.4,1)}
+.sm{font-size:14px;color:#6b6480}
 .rec{display:inline-block;background:#ffc81e;color:#3a2400;font-weight:800;border-radius:10px;padding:3px 10px;margin:6px 0 2px}
 #stS{font-size:18px;font-weight:700;margin-top:8px;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.8)}#stS .g{color:#ffc81e}#stS .e{color:rgba(255,255,255,.35)}
 #calib .card{background:rgba(14,10,30,.94);border:3px solid var(--gold);color:#fff;text-align:center}
@@ -69,14 +71,14 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бой · прототип v12</div>
+<div id="ver">бой · прототип v13</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
-  <div><h1>Бой с крабом</h1><p class="sub">Первый монстр — краб. Бей и уворачивайся!</p><p id="stS"></p></div>
+  <div><h1>Бой с крабом</h1><p class="sub">Бей и уворачивайся</p><p id="stS"></p></div>
   <div class="sp"></div>
   <div class="card">
-    <p class="rules">🥊 Кулаки у подбородка<br>👊 Бей прямым — <b>20 ударов</b><br>↔️ Клешня поднялась — <b>наклонись</b><br>⚡ Сразу после уклона ударь — <b>контратака</b><br>📱 Телефон на уровне груди, отойди на 1,5 метра</p>
+    <p class="rules">👊 Бей прямым<br>↔️ Клешня вверх — <b>наклонись</b><br>📱 Телефон на уровне груди</p>
     <button class="big" id="bCam">Поехали</button>
     <button class="link" id="bDemo">Попробовать без камеры (пальцем)</button>
   </div>
@@ -88,7 +90,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 
 <div id="hud" class="scr hide"><div class="tb hide" id="tb"><button id="dL">← Уклон</button><button id="dR">Уклон →</button></div></div>
 
-<div id="res" class="scr hide"><div class="card"><p id="rt"></p><p id="rs"></p><button class="big hide" id="bG2" style="margin-bottom:10px;background:#1f9d55">Глава 2 →</button><button class="big" id="bAgain">Ещё раз</button><button class="link hide" id="bLog">Отправить запись движений</button><button class="link" id="bMenu">В начало</button></div></div>
+<div id="res" class="scr hide"><div class="card"><p id="rt"></p><p id="rs"></p><button class="big hide" id="bG2" style="margin-bottom:10px;background:#1f9d55">Глава 2 →</button><button class="big" id="bAgain">Ещё раз</button><button class="link hide" id="bLog">Отправить запись</button><button class="link" id="bMenu">В начало</button></div></div>
 
 <div id="err" class="scr hide"><div class="card"><p id="et"></p><button class="big" id="bRetry">Попробовать снова</button><button class="link" id="bErrDemo">Играть без камеры</button></div></div>
 
@@ -215,7 +217,9 @@ function stopCam(){if(stream){for(const t of stream.getTracks())t.stop();stream=
 vid.addEventListener('loadedmetadata',()=>{if(vid.videoWidth)cw.style.aspectRatio=vid.videoWidth+'/'+vid.videoHeight});
 
 function drawPv(){
-  const w=pv.width,h=pv.height,lm=IN.lm;pc.clearRect(0,0,w,h);if(!lm)return;
+  const w=pv.width,h=pv.height,lm=IN.lm;pc.clearRect(0,0,w,h);
+  if(MODE==='calib'&&C&&C.k===0){const ok=centered();pc.fillStyle=ok?'rgba(95,211,90,.18)':'rgba(255,210,74,.14)';pc.fillRect(w*.38,0,w*.24,h);pc.strokeStyle=ok?'#5fd35a':'#ffd24a';pc.lineWidth=6;pc.setLineDash([20,14]);pc.beginPath();pc.moveTo(w*.38,0);pc.lineTo(w*.38,h);pc.moveTo(w*.62,0);pc.lineTo(w*.62,h);pc.stroke();pc.setLineDash([])}
+  if(!lm)return;
   pc.strokeStyle='rgba(255,255,255,.85)';pc.lineWidth=4;pc.beginPath();
   for(const [a,b] of[[11,12],[11,13],[13,15],[12,14],[14,16]]){pc.moveTo(lm[a].x*w,lm[a].y*h);pc.lineTo(lm[b].x*w,lm[b].y*h)}
   pc.stroke();
@@ -309,7 +313,10 @@ function dodgeState(){
 }
 
 /* ---------- калибровка ---------- */
-const CT=[['Встань в кадр','Видны голова и руки'],['Наклонись влево',''],['Стойка!','Кулаки у подбородка'],['Ударь прямым','Левой и правой'],['Готово!','Бей краба!']];
+// игрок стоит посередине кадра (середина плеч в центральной полосе) — тогда есть место для шагов и наклонов в обе стороны
+function centered(){const l=IN.lm;return !!(l&&l[11]&&l[12]&&Math.abs((l[11].x+l[12].x)/2-.5)<.12)}
+
+const CT=[['Встань посередине','Между жёлтыми линиями'],['Наклонись влево',''],['Стойка!','Кулаки у подбородка'],['Ударь прямым','Левой и правой'],['Готово!','Бей краба!']];
 let C=null;
 function beginCalib(){MODE='calib';show('calib');cw.className='wbig'+(IN.pose?' ok':'');C={k:0,t:0,n:0,ax:0,ay:0,as:0,hold:0};IN.flip=false;IN.H=[mkH(),mkH()];calibUI()}
 function calibUI(){$('c1').textContent=CT[C.k][0];$('c2').textContent=CT[C.k][1];$('hint').classList.add('hide');document.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i<=Math.min(C.k,3)))}
@@ -318,9 +325,12 @@ function hint(t){$('hint').textContent=t;$('hint').classList.remove('hide')}
 function calibStep(dt){
   C.t+=dt;const A=IN.H[0],B=IN.H[1];
   if(C.k===0){
-    if(IN.pose&&A.vis&&B.vis){C.ax+=IN.noseX;C.ay+=IN.noseY;C.as+=IN.swPx;C.n++}
+    // жду, пока игрок встанет посередине: иначе на наклоне он уйдёт за край кадра
+    if(IN.pose&&A.vis&&B.vis&&centered()){C.ax+=IN.noseX;C.ay+=IN.noseY;C.as+=IN.swPx;C.n++}else{C.ax=C.ay=C.as=0;C.n=0}
     if(C.n>=40){IN.baseX=C.ax/C.n;IN.noseY0=C.ay/C.n;IN.sw0=C.as/C.n;cnext()}
+    else if(IN.pose&&!centered())$('hint').classList.add('hide');
     else if(C.t>6)hint(IN.pose?'Не вижу руки. Отойди дальше':'Не вижу тебя. Включи свет');
+    else $('hint').classList.add('hide');
   }else if(C.k===1){
     if(IN.pose&&Math.abs(IN.off)>.4){C.hold+=dt;if(C.hold>.2){if(IN.off>0)IN.flip=true;cnext()}}else C.hold=0;
     if(C.t>7)hint('Голову и плечи — влево');
@@ -328,15 +338,17 @@ function calibStep(dt){
     // стойка: оба кулака высоко; запоминаю, насколько согнуты руки
     const ok=IN.pose&&A.vis&&B.vis&&A.wy<CFG.guardY&&B.wy<CFG.guardY&&Math.abs(IN.off)<.4;
     if(ok){C.hold+=dt;C.gA=(C.gA||0)+A.ext;C.gB=(C.gB||0)+B.ext;C.gn=(C.gn||0)+1;
-      if(C.hold>1.0){for(const [h,g] of[[A,C.gA/C.gn],[B,C.gB/C.gn]]){h.g=g;h.inn=g+.12;h.out=g+.3;h.peak=g;h.st='guard'}cnext()}}
+      if(C.hold>1.0){for(const [h,g] of[[A,C.gA/C.gn],[B,C.gB/C.gn]]){h.g=g;h.inn=g+.12;h.out=g+.3;h.peak=g;h.cv=null;h.cal=false;h.st='guard'}cnext()}}
     else{C.hold=0;C.gA=C.gB=C.gn=0}
     if(C.t>6)hint(IN.pose&&A.vis&&B.vis?'Оба кулака к подбородку':'Не вижу руки. Отойди дальше');
   }else if(C.k===3){
     // пробные удары: меряю, насколько игрок выпрямляет руку
-    for(const h of[A,B]){if(!h.vis)continue;h.peak=Math.max(h.peak,h.ext);if(!h.cal&&h.peak>h.g+.15&&h.ext<h.g+.1&&h.wy<CFG.guardY)h.cal=true}
+    for(const h of[A,B]){if(!h.vis)continue;h.peak=Math.max(h.peak,h.ext);if(h.cal)continue;
+      h.cv=h.cv==null?h.ext:Math.min(h.cv,h.ext);                       // самая согнутая точка — от неё рывок
+      if(h.ext>h.cv+.1||(h.spd>1.2&&h.ext>h.cv+.06)){h.cal=true;snd('hit')}}
     $('c2').textContent='Левой '+(A.cal?'✓':'—')+'   ·   правой '+(B.cal?'✓':'—');
     const fin=()=>{for(const h of[A,B]){const pk=Math.max(h.peak,h.g+.25);h.out=h.g+.36*(pk-h.g);h.inn=Math.min(h.g+.2*(pk-h.g),h.out-.07);h.st='guard'}cnext()};
-    if(A.cal&&B.cal)fin();
+    if(A.cal&&B.cal){C.fin=(C.fin||0)+dt;if(C.fin>.35)fin()}
     else if(C.t>8)hint('Кулак в телефон и назад');
     if(C.t>20)fin();
   }else if(C.t>1.3){startFight()}
@@ -451,12 +463,13 @@ const STARS={k:'glava1',
   get(){try{return JSON.parse(localStorage.getItem(this.k))||{}}catch(e){return {}}},
   set(o){try{localStorage.setItem(this.k,JSON.stringify(o))}catch(e){}},
   row(st,fresh){return '<div class="stars">'+[0,1,2].map(i=>'<span class="'+(st['s'+(i+1)]?'on':'off')+(fresh&&fresh[i]?' new':'')+'">★</span>').join('')+'</div>'},
+  row3(st,fresh){const L=['бег<br>≤1 столкн.','уклоны<br>90%','контратаки<br>5'];return '<div class="st3">'+[0,1,2].map(i=>'<div><span class="'+(st['s'+(i+1)]?'on':'off')+(fresh&&fresh[i]?' new':'')+'">★</span><small>'+L[i]+'</small></div>').join('')+'</div>'},
   line(i,ok,val){return '<div class="sl'+(ok?' ok':'')+'">'+(ok?'✓ ':'· ')+STAR_TXT[i]+(val!=null?' <b>('+val+')</b>':'')+'</div>'},
   startHtml(){const st=this.get(),n=['s1','s2','s3'].filter(k=>st[k]).length;return 'Звёзды главы: '+[1,2,3].map(i=>st['s'+i]?'<b class="g">★</b>':'<b class="e">★</b>').join('')+(n===3?' — все!':'')}
 };
 try{const e=$('stS');if(e)e.innerHTML=STARS.startHtml()}catch(e){}
 function finish(){
-  MODE='res';show('res');cw.className='off';$('bG2').classList.toggle('hide',G.end!=='win');$('bLog').classList.toggle('hide',!(IN.src==='cam'&&IN.log.length>30));
+  MODE='res';show('res');cw.className='off';$('bG2').classList.toggle('hide',G.end!=='win');$('bLog').classList.toggle('hide',!(IN.src==='cam'&&IN.log.length>30));$('bAgain').className=G.end==='win'?'link':'big';
   const s=G.stats;
   if(G.end==='win'){
     const st=STARS.get(),cam=IN.src==='cam',pct=s.atk?Math.round(s.dodges/s.atk*100):0,g2=s.atk>0&&pct>=90,g3=s.counters>=5,fresh=[false,false,false];let rec='';
@@ -465,9 +478,9 @@ function finish(){
       if(r.length)rec='<div class="rec">Новый рекорд: '+r.join(', ')+'</div>';
       st.bestDodge=Math.max(st.bestDodge||0,pct);st.bestCounter=Math.max(st.bestCounter||0,s.counters);STARS.set(st)}
     const view=cam?st:Object.assign({},st,{s2:st.s2||g2,s3:st.s3||g3});
-    $('rt').textContent='Победа! Краб в нокауте';
-    $('rs').innerHTML=STARS.row(view,fresh)+rec+STARS.line(0,!!st.s1,st.s1?null:'в беге')+STARS.line(1,g2,'сейчас '+pct+'%')+STARS.line(2,g3,'сейчас '+s.counters)+(cam?'':'<div class="sl">В демо звёзды не сохраняются</div>')+'<br>Попаданий: <b>'+s.hits+'</b> · Жизней: <b>'+G.lives+'</b> из '+CFG.lives}
-  else{$('rt').textContent='Краб победил';$('rs').innerHTML='До нокаута не хватило <b>'+G.hp+'</b> ударов<br>Уклонов: <b>'+s.dodges+'</b> из '+s.atk+'<br>Совет: как только краб поднял клешню, наклонись в другую сторону'}
+    $('rt').textContent='Нокаут!';
+    $('rs').innerHTML=STARS.row3(view,fresh)+rec+'Уклоны <b>'+pct+'%</b> · Контратаки <b>'+s.counters+'</b>'+(cam?'':'<div class="sm">В демо звёзды не копятся</div>')}
+  else{$('rt').textContent='Краб победил';$('rs').innerHTML='Осталось <b>'+G.hp+'</b> ударов<div class="sm">Клешня вверх — наклонись</div>'}
 }
 
 /* ---------- отрисовка ---------- */
@@ -588,7 +601,7 @@ $('bDemo').onclick=startDemo;$('bErrDemo').onclick=startDemo;
 $('bRetry').onclick=()=>{startCam()};
 $('bAgain').onclick=()=>{if(IN.src==='cam'&&stream){startFight()}else if(IN.src==='cam'){startCam()}else startDemo()};
 $('bLog').onclick=async()=>{
-  const d={v:'krab v9',dlg:IN.dlg||'',ua:navigator.userAgent,vw:vid.videoWidth,vh:vid.videoHeight,flip:IN.flip,H:IN.H.map(h=>({g:h.g,inn:h.inn,out:h.out})),idx:LOGI,ev:IN.ev,log:IN.log,
+  const d={v:'krab v13',dlg:IN.dlg||'',ua:navigator.userAgent,vw:vid.videoWidth,vh:vid.videoHeight,flip:IN.flip,H:IN.H.map(h=>({g:h.g,inn:h.inn,out:h.out})),idx:LOGI,ev:IN.ev,log:IN.log,
     res:G?{hp:G.hp,lives:G.lives,stats:G.stats,end:G.end}:null};
   const txt=JSON.stringify(d),name='boi_dvizheniya_'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.txt';
   try{const f=new File([txt],name,{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Запись движений'});return}}catch(e){if(e&&e.name==='AbortError')return}

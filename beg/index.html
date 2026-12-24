@@ -49,6 +49,8 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 .stars span{display:inline-block}.stars .on{color:#ffc81e;text-shadow:0 3px 0 #8a5a00}.stars .off{color:#d3cfe0}
 .stars .new{animation:starpop .7s cubic-bezier(.2,1.6,.4,1)}@keyframes starpop{0%{transform:scale(2.6) rotate(-30deg)}100%{transform:scale(1)}}
 .sl{font-size:15px;line-height:1.35;margin:3px 0;color:#6b6480}.sl.ok{color:#1d7a3a;font-weight:700}.sl b{font-weight:800}
+.st3{display:flex;justify-content:center;gap:10px;margin:4px 0 10px}.st3 div{text-align:center;width:92px}.st3 span{display:block;font-size:46px;line-height:1}.st3 small{display:block;font-size:13px;font-weight:700;color:#6b6480;line-height:1.15;margin-top:4px}.st3 .on{color:#ffc81e;text-shadow:0 3px 0 #8a5a00}.st3 .off{color:#d3cfe0}.st3 .new{animation:starpop .7s cubic-bezier(.2,1.6,.4,1)}
+.sm{font-size:14px;color:#6b6480}
 .rec{display:inline-block;background:#ffc81e;color:#3a2400;font-weight:800;border-radius:10px;padding:3px 10px;margin:6px 0 2px}
 #stS{font-size:18px;font-weight:700;margin-top:8px;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.8)}#stS .g{color:#ffc81e}#stS .e{color:rgba(255,255,255,.35)}
 #calib .card{background:rgba(14,10,30,.94);border:3px solid var(--gold);color:#fff;text-align:center}
@@ -73,15 +75,15 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 <body>
 <canvas id="gw" class="off"></canvas><canvas id="g"></canvas>
 <div id="cw" class="off"><video id="cam" playsinline muted autoplay></video><canvas id="pv" width="240" height="320"></canvas></div>
-<div id="ver">бег · прототип v23</div>
+<div id="ver">бег · прототип v24</div>
 <div id="satm" style="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top);pointer-events:none;visibility:hidden"></div>
 
 <div id="start" class="scr">
-  <div><h1>Бег к кораблю</h1><p class="sub">Корабль рухнул в конце улицы. Беги туда!</p><p id="stS"></p></div>
+  <div><h1>Бег к кораблю</h1><p class="sub">Корабль рухнул в конце улицы</p><p id="stS"></p></div>
   <div class="sp"></div>
   <div class="card">
-    <p class="rules" id="ruA">↔️ Машина — <b>шаг в сторону</b><br>⬆️ Бревно — <b>руки вверх</b><br>⬇️ Упавший щит — <b>присядь</b><br>📱 Телефон на уровне груди, отойди на метр</p>
-    <p class="rules" id="ruL">🏃 <b>Беги на месте</b>, легко<br>↔️ Машина — <b>шаг в сторону</b><br>⬆️ Бревно — <b>прыжок</b><br>📱 Телефон на уровне пояса, отойди на 2 метра</p>
+    <p class="rules" id="ruA">↔️ Машина — <b>шаг вбок</b><br>⬆️ Бревно — <b>руки вверх</b><br>⬇️ Щит — <b>присядь</b><br>📱 Телефон на уровне груди</p>
+    <p class="rules" id="ruL">🏃 <b>Беги на месте</b><br>↔️ Машина — <b>шаг вбок</b><br>⬆️ Бревно — <b>прыжок</b><br>📱 Телефон на уровне пояса</p>
     <div class="lv"><button class="lvb" id="cLegs">Ноги<small>бег на месте</small></button><button class="lvb" id="cArms">Уклоны<small>камера бежит сама</small></button></div>
     <div class="lv" id="lvRow"><button class="lvb" id="lv1">Лёгкий<small>лёгкий бег на месте</small></button><button class="lvb" id="lv2">Сложный<small>колени высоко</small></button></div>
     <button class="pill hide" id="bMus">🎵 Музыка: вкл</button>
@@ -96,7 +98,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 
 <div id="hud" class="scr hide"><button id="hMus" class="hide">♪</button><div class="tb hide" id="tb"><button id="dL">←</button><button id="dJ" class="mid">Прыжок</button><button id="dR">→</button></div></div>
 
-<div id="res" class="scr hide"><div class="card"><p id="rt"></p><p id="rs"></p><button class="big hide" id="bNext">Дальше: бой с крабом</button><button class="big" id="bAgain">Ещё раз</button><button class="link hide" id="bLog">Отправить запись движений</button><button class="link" id="bMenu">В начало</button></div></div>
+<div id="res" class="scr hide"><div class="card"><p id="rt"></p><p id="rs"></p><button class="big hide" id="bNext">Дальше: бой с крабом</button><button class="big" id="bAgain">Ещё раз</button><button class="link hide" id="bLog">Отправить запись</button><button class="link" id="bMenu">В начало</button></div></div>
 
 <div id="err" class="scr hide"><div class="card"><p id="et"></p><button class="big" id="bRetry">Попробовать снова</button><button class="link" id="bErrDemo">Играть без камеры</button></div></div>
 
@@ -105,7 +107,7 @@ h1{font-size:46px;line-height:1;font-weight:800;color:#fff;text-shadow:0 3px 10p
 const $=id=>document.getElementById(id);
 // глава 2: тот же бег, в конце — капсула с монстром (адрес beg/?g=2)
 const CH=/[?&]g=2(&|$)/.test(location.search)?2:1;
-if(CH===2){document.title='Глава 2 — бег к капсуле';const h=document.querySelector('#start h1, h1');if(h)h.textContent='Глава 2: к капсуле';const sb=document.querySelector('.sub');if(sb)sb.textContent='Корабль улетел и разбросал капсулы. Добеги до ближней!';const bn=$('bNext');if(bn)bn.textContent='Дальше: бой с монстром'}
+if(CH===2){document.title='Глава 2 — бег к капсуле';const h=document.querySelector('#start h1, h1');if(h)h.textContent='Глава 2: к капсуле';const sb=document.querySelector('.sub');if(sb)sb.textContent='Капсула упала в конце улицы';const bn=$('bNext');if(bn)bn.textContent='Дальше: бой с монстром'}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const MP=window.MP_BASE||'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
 const MODEL=window.MODEL_URL||'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
@@ -292,7 +294,9 @@ function stopCam(){if(stream){for(const t of stream.getTracks())t.stop();stream=
 vid.addEventListener('loadedmetadata',()=>{if(vid.videoWidth)cw.style.aspectRatio=vid.videoWidth+'/'+vid.videoHeight});
 
 function drawPv(now){
-  const w=pv.width,h=pv.height,lm=IN.lm;pc.clearRect(0,0,w,h);if(!lm)return;now=now||now_();
+  const w=pv.width,h=pv.height,lm=IN.lm;pc.clearRect(0,0,w,h);
+  if(MODE==='calib'&&C&&C.k===0){const ok=centered();pc.fillStyle=ok?'rgba(95,211,90,.18)':'rgba(255,210,74,.14)';pc.fillRect(w*.38,0,w*.24,h);pc.strokeStyle=ok?'#5fd35a':'#ffd24a';pc.lineWidth=6;pc.setLineDash([20,14]);pc.beginPath();pc.moveTo(w*.38,0);pc.lineTo(w*.38,h);pc.moveTo(w*.62,0);pc.lineTo(w*.62,h);pc.stroke();pc.setLineDash([])}
+  if(!lm)return;now=now||now_();
   pc.strokeStyle='rgba(255,255,255,.85)';pc.lineWidth=4;pc.beginPath();
   for(const [a,b] of[[11,12],[11,23],[12,24],[23,24],[23,25],[24,26],[25,27],[26,28],[11,13],[13,15],[12,14],[14,16]]){if(!lm[a]||!lm[b])continue;pc.moveTo(lm[a].x*w,lm[a].y*h);pc.lineTo(lm[b].x*w,lm[b].y*h)}
   pc.stroke();
@@ -411,7 +415,9 @@ let CTRL='legs';try{CTRL=localStorage.getItem('beg_ctrl')==='arms'?'arms':'legs'
 function setCtrl(c){CTRL=c;try{localStorage.setItem('beg_ctrl',c)}catch(e){}$('cLegs').classList.toggle('on',c==='legs');$('cArms').classList.toggle('on',c==='arms');
   $('lvRow').classList.toggle('hide',c==='arms');$('ruA').classList.toggle('hide',c!=='arms');$('ruL').classList.toggle('hide',c==='arms')}
 function setLevel(l){LEVEL=l;try{localStorage.setItem('beg_lvl',l)}catch(e){}$('lv1').classList.toggle('on',l===1);$('lv2').classList.toggle('on',l===2)}
-const CT=[['Встань в кадр','Отойди на 2 метра. Нужны ноги до ступней'],['Шаг влево',''],['Вернись в центр',''],['Беги на месте',''],['Готово!',CH===2?'Беги к капсуле!':'Беги к кораблю!']];
+// игрок стоит посередине кадра (середина плеч в центральной полосе) — тогда есть место для шагов в обе стороны
+function centered(){const l=IN.lm;return !!(l&&l[11]&&l[12]&&Math.abs((l[11].x+l[12].x)/2-.5)<.12)}
+const CT=[['Встань посередине','Отойди, чтобы были видны ступни'],['Шаг влево',''],['Вернись в центр',''],['Беги на месте',''],['Готово!',CH===2?'Беги к капсуле!':'Беги к кораблю!']];
 let C=null;
 function beginCalib(){MODE='calib';show('calib');cw.className='wbig';C={k:0,t:0,n:0,ax:0,hold:0,nz:[],pk:[],cur:0,cs:{d:0,h:0,l:0}};IN.flip=false;IN.lane=0;IN.baseX=0;IN.streak=0;
   IN.thr=CTRL==='arms'?ARM.lo:LEVEL===1?DET.thr:DET.thrH;IN.dh=[];IN.duck=false;IN.hx=null;IN.bs=null;IN.bh=null;IN.baseS=null;IN.baseH=null;IN.baseA=null;IN.baseN=null;IN.ang=null;IN.nos=null;IN.mst=null;IN.T=0;IN.sm=null;IN.mab=[];logEv(now_(),'calib',CTRL,LEVEL);calibUI()}
@@ -423,10 +429,11 @@ function calibStep(dt){
   C.t+=dt;
   if(C.k===0){
     // стоит спокойно: запоминаем середину и то, насколько «дрожат» ноги без бега
-    if(IN.feet||(IN.full&&C.t>6)){C.ax+=IN.cx;C.n++;if(C.n>8)C.nz.push(Math.abs(IN.sv))}else{C.ax=0;C.n=0;C.nz=[]}
+    if((IN.feet||(IN.full&&C.t>6))&&centered()){C.ax+=IN.cx;C.n++;if(C.n>8)C.nz.push(Math.abs(IN.sv))}else{C.ax=0;C.n=0;C.nz=[]}
+    if(IN.pose&&!centered()&&C.t>1)hint('Встань между жёлтыми линиями');else $('hint').classList.add('hide');
     if(C.n>=60){IN.baseX=C.ax/C.n;IN.lane=0;const z=C.nz.slice().sort((a,b)=>a-b);IN.noise=z.length?z[Math.floor(z.length*.95)]:0;cnext()}
-    else if(C.t>6)hint(IN.pose?'Не вижу колени. Отойди дальше':'Не вижу тебя. Включи свет');
-    else if(C.t>2.5&&IN.full&&!IN.feet)hint('Отойди дальше: не вижу ступни');
+    else if(C.t>6&&(!IN.pose||centered()))hint(IN.pose?'Не вижу колени. Отойди дальше':'Не вижу тебя. Включи свет');
+    else if(C.t>2.5&&IN.full&&!IN.feet&&centered())hint('Отойди дальше: не вижу ступни');
   }else if(C.k===1){
     if(IN.pose&&Math.abs(IN.off)>DET.laneOut){C.hold+=dt;if(C.hold>.2){if(IN.off>0)IN.flip=true;IN.lane=-1;cnext()}}else C.hold=0;
     if(C.t>7)hint('Шаг влево, на полметра');
@@ -542,13 +549,14 @@ function detectArms(now,lm){
   else if(IN.duck&&drop<ARM.duckOut){IN.duck=false;logEv(now,'up')}
 }
 // калибровка для рук
-const CTA=[['Встань в кадр','Отойди на метр'],['Шаг влево','Всем телом'],['Вернись в центр',''],['Руки вверх!','Это прыжок'],['Присядь!',''],['Готово!','Уворачивайся!']];
+const CTA=[['Встань посередине','Между жёлтыми линиями'],['Шаг влево','Всем телом'],['Вернись в центр',''],['Руки вверх!','Это прыжок'],['Присядь!',''],['Готово!','Уворачивайся!']];
 function calibStepArms(dt){
   C.t+=dt;
   if(C.k===0){
-    if(IN.full){C.ax+=IN.cx;C.n++;if(C.n>8)C.nz.push(Math.abs(IN.sv))}else{C.ax=0;C.n=0;C.nz=[]}
+    if(IN.full&&centered()){C.ax+=IN.cx;C.n++;if(C.n>8)C.nz.push(Math.abs(IN.sv))}else{C.ax=0;C.n=0;C.nz=[]}
+    $('hint').classList.add('hide');
     if(C.n>=60){IN.baseX=C.ax/C.n;IN.baseS=IN.bs;IN.baseH=IN.bh;IN.baseA=IN.ang;IN.baseN=IN.nos;IN.lane=0;const z=C.nz.slice().sort((a,b)=>a-b);IN.noise=z.length?z[Math.floor(z.length*.95)]:0;cnext()}
-    else if(C.t>5)hint(IN.pose?'Не вижу руки. Отойди дальше':'Не вижу тебя. Включи свет');
+    else if(C.t>5&&(!IN.pose||centered()))hint(IN.pose?'Не вижу руки. Отойди дальше':'Не вижу тебя. Включи свет');
   }else if(C.k===1){
     if(IN.pose&&!IN.bent&&Math.abs(IN.off)>ARM.laneOut){C.hold+=dt;if(C.hold>.2){if(IN.off>0)IN.flip=true;IN.lane=-1;cnext()}}else C.hold=0;
     if(C.t>7)hint('Шагни ногами, не наклоняйся');
@@ -658,20 +666,19 @@ function stepRun(dt){
     if(o.done)continue;const rz=o.z-G.dist;
     if(o.tut&&!o.cleared&&!G.tut&&nextObst()===o){      // обучение — только когда это ближайшее препятствие
       const stopAt=AUTO()?20:o.tut==='side'?12:9;
-      if(rz<stopAt+G.v*.6){G.tut={type:o.tut,o};snd('warn')}
+      if(rz<stopAt+G.v*.6){G.tut={type:o.tut,o}}
     }
-    if(!o.tut&&!o.warned&&rz<24){o.warned=true;if(o.t==='log'||o.t==='duck'||o.lane===G.lane)snd('warn')}
     // машина выезжает в соседнюю полосу, когда до неё ~22 м
-    if(o.mv){if(o.mvS==null&&rz<o.mv.at){o.mvS=G.t;o.from=o.lane;snd('warn')}
+    if(o.mv){if(o.mvS==null&&rz<o.mv.at){o.mvS=G.t;o.from=o.lane}
       if(o.mvS!=null){const k=clamp((G.t-o.mvS)/o.mv.dur,0,1),e=k*k*(3-2*k);o.xc=o.from+(o.mv.to-o.from)*e;if(k>=.5)o.lane=o.mv.to}}
     if(o.pend&&rz<3.4){o.pend=false;if(o.t==='duck')G.duckF=.9;else hop()}
     if(rz<=.6){
       o.done=true;
       if(o.t==='log'){
-        if(o.cleared){G.passed++;if(!o.tut)snd('good')}
+        if(o.cleared){G.passed++}
         else hit('СПОТКНУЛСЯ!');
       }else if(o.t==='duck'){
-        if(o.cleared||IN.duck||G.duckA>.5){G.passed++;if(!o.tut)snd('good')}
+        if(o.cleared||IN.duck||G.duckA>.5){G.passed++}
         else hit('УДАРИЛСЯ!');
       }else{
         if(o.lane===G.lane)hit('ВРЕЗАЛСЯ!');else{G.passed++}
@@ -688,6 +695,7 @@ const STARS={k:CH===2?'glava2':'glava1',
   get(){try{return JSON.parse(localStorage.getItem(this.k))||{}}catch(e){return {}}},
   set(o){try{localStorage.setItem(this.k,JSON.stringify(o))}catch(e){}},
   row(st,fresh){return '<div class="stars">'+[0,1,2].map(i=>'<span class="'+(st['s'+(i+1)]?'on':'off')+(fresh&&fresh[i]?' new':'')+'">★</span>').join('')+'</div>'},
+  one(ok,fresh){return '<div class="st3"><div><span class="'+(ok?'on':'off')+(fresh?' new':'')+'">★</span><small>бег<br>≤1 столкн.</small></div></div>'},
   line(i,ok,val){return '<div class="sl'+(ok?' ok':'')+'">'+(ok?'✓ ':'· ')+STAR_TXT[i]+(val!=null?' <b>('+val+')</b>':'')+'</div>'},
   startHtml(){const st=this.get(),n=['s1','s2','s3'].filter(k=>st[k]).length;return 'Звёзды главы: '+[1,2,3].map(i=>st['s'+i]?'<b class="g">★</b>':'<b class="e">★</b>').join('')+(n===3?' — все!':'')}
 };
@@ -701,9 +709,9 @@ function finish(){
       if(st.bestHits!=null&&G.hits<st.bestHits)rec='<div class="rec">Новый рекорд: '+G.hits+' столкн.</div>';
       st.bestHits=st.bestHits==null?G.hits:Math.min(st.bestHits,G.hits);STARS.set(st)}
     const view=cam?st:Object.assign({},st,{s1:st.s1||got});
-    $('rt').textContent=CH===2?'Добежал до капсулы!':'Добежал до корабля!';
-    $('rs').innerHTML=STARS.row(view,fresh)+rec+STARS.line(0,got,'сейчас '+G.hits)+STARS.line(1,!!st.s2,st.s2?null:'в бою')+STARS.line(2,!!st.s3,st.s3?null:'в бою')+(cam?'':'<div class="sl">В демо звёзды не сохраняются</div>')+'<br>Прыжков: <b>'+G.jumps+'</b> · Столкновений: <b>'+G.hits+'</b><br>'+(CH===2?'Капсула трескается… Из неё лезет монстр!':'Из двери корабля выходит краб…');$('bAgain').textContent='Пробежать ещё раз';$('bAgain').className='link';$('bNext').classList.remove('hide')}
-  else{const left=Math.max(0,Math.round(LEN()-G.dist));$('rt').textContent='Время вышло';$('rs').innerHTML=(CH===2?'До капсулы':'До корабля')+' оставалось <b>'+left+' м</b>.<br>'+(G.dist>=CHK()?'Следующая попытка начнётся с середины пути.':'Совет: беги чаще и поднимай колени выше.');$('bAgain').textContent=G.dist>=CHK()?'Ещё раз (с середины)':'Ещё раз';$('bAgain').className='big';$('bNext').classList.add('hide')}
+    $('rt').textContent='Добежал!';
+    $('rs').innerHTML=STARS.one(view.s1,fresh[0])+rec+'Столкновений: <b>'+G.hits+'</b><div class="sm">Ещё 2 звезды — в бою'+(cam?'':'. В демо звёзды не копятся')+'</div>';$('bAgain').textContent='Ещё раз';$('bAgain').className='link';$('bNext').classList.remove('hide')}
+  else{const left=Math.max(0,Math.round(LEN()-G.dist));$('rt').textContent='Время вышло';$('rs').innerHTML=(CH===2?'До капсулы':'До корабля')+' <b>'+left+' м</b>'+(G.dist>=CHK()?'<div class="sm">Начнёшь с середины</div>':'');$('bAgain').textContent='Ещё раз';$('bAgain').className='big';$('bNext').classList.add('hide')}
 }
 
 /* ---------- отрисовка мира ---------- */
